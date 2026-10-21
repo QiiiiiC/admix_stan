@@ -32,9 +32,10 @@ from methods.utils import file_hashes, open_run
 
 def manifest(c):
     files = [HERE / "study.py", HERE / "run_study.py", *sorted((ROOT / "methods").glob("*.py")),
-             ROOT / "methods" / "mrca_scan.cpp", *[spec.path for spec in MODEL_NAMES.values()]]
+             ROOT / "methods" / "mrca_scan.cpp", *[spec.path for spec in MODEL_NAMES.values()],
+             ROOT / "methods" / "stan" / "branch.stanfunctions"]
     return {"config": c, "code_sha256": file_hashes(files, ROOT),
-            "graphs": {g: build().ordered_events for g, build in GRAPHS.items()},
+            "graphs": {g: build().record() for g, build in GRAPHS.items()},
             "selected_blocks": {str(cm): selections(c, 0, cm) for cm in c["genome_cm"]}}
 
 
@@ -79,7 +80,7 @@ def simulate(c, a):
         cache = folder / f"block_{block:03d}.npz"
         values = dict(np.load(cache)) if cache.exists() else {}
         missing = [s for s in c["sources"] if s + "_count" not in values]
-        if not missing:
+        if not missing and snp.is_current(values):
             continue
         t0 = time.monotonic()
         trees = folder / f"block_{block:03d}.trees"

@@ -1,0 +1,295 @@
+// Per-branch likelihood of an admixture graph, shared by every model in this folder.
+//
+// The graph enters as a TOPOLOGY: events with the events they must come after, and
+// branches with the event that creates and the event that consumes them (data from
+// methods/stan_data.py; see methods/graph.py for the indexing conventions).
+//
+//   * event heights: each event's wait (`times`) after the latest of its predecessors;
+//   * each branch contributes once, over its own lifespan [start, end): survival
+//     exp(-(end - start) / Ne) and segment density per bin;
+//   * one sweep over the events tracks, for all leaf pairs at once,
+//       T[x, y][i, j] = P(lineage of leaf i in branch x, of leaf j in branch y, not coalesced);
+//     lineages in different branches cannot coalesce, so no event order is needed;
+//   * expected IBD = (segment density by bin and branch) x (mass arriving in each
+//     branch, by leaf pair): one matrix product;
+//   * SNP drift covariance = sum over branches of route_i route_j length / Ne, double-centred.
+
+// ---- Topology -----------------------------------------------------------------
+vector event_heights(vector times, array[] int n_pred, array[,] int pred) {
+    int E = rows(times);
+    vector[E] h;
+    for (e in 1:E) {
+        real base = 0;
+        for (k in 1:n_pred[e]) base = fmax(base, h[pred[e, k]]);
+        h[e] = base + times[e];
+    }
+    return h;
+}
+
+vector branch_starts(vector heights, array[] int start_event) {
+    int n = size(start_event);
+    vector[n] s;
+    for (a in 1:n) s[a] = start_event[a] == 0 ? 0.0 : heights[start_event[a]];
+    return s;
+}
+
+// The root branch (end_event 0) ends `tail` after its start: T_max for IBD, 0 for SNP.
+vector branch_ends(vector heights, vector start, array[] int end_event, real tail) {
+    int n = size(end_event);
+    vector[n] t;
+    for (a in 1:n) t[a] = end_event[a] == 0 ? start[a] + tail : heights[end_event[a]];
+    return t;
+}
+
+// ---- Branch sizes ---------------------------------------------------------------
+// Smoothed Ne: log-Ne random walk along the flow.  The root is mu + sigma * raw; every
+// other branch is centred on the branch it flows into (ne_parent), an admixed branch
+// on the fraction-weighted mean of its two sources; step sd = tau * sqrt(length / 100).
+// Parents have higher indices than children, so the walk runs from the root down.
+vector ne_smooth(vector raw, real mu, real sigma, real tau, vector start, vector end,
+                 array[] int ne_parent, array[] int ne_admix_idx, array[] int admix_event,
+                 array[,] int event_nodes, array[] real fractions) {
+    int n = rows(raw);
+    vector[n] log_ne;
+    for (ii in 1:n) {
+        int a = n - ii + 1;
+        real step = tau * sqrt((end[a] - start[a]) / 100.0 + 1e-9) * raw[a];
+        if (ne_parent[a] == 0 && ne_admix_idx[a] == 0) {
+            log_ne[a] = mu + sigma * raw[a];
+        } else if (ne_admix_idx[a] > 0) {
+            int e = admix_event[ne_admix_idx[a]];
+            real f = fractions[ne_admix_idx[a]];
+            log_ne[a] = f * log_ne[event_nodes[e, 2]] + (1.0 - f) * log_ne[event_nodes[e, 3]] + step;
+        } else {
+            log_ne[a] = log_ne[ne_parent[a]] + step;
+        }
+    }
+    return exp(log_ne);
+}
+
+// ---- Data helpers (transformed data) --------------------------------------------
+array[] int pair_first(int L) {
+    array[(L * (L + 1)) %/% 2] int out;
+    int p = 0;
+    for (i in 1:L) for (j in i:L) { p += 1; out[p] = i; }
+    return out;
+}
+
+array[] int pair_second(int L) {
+    array[(L * (L + 1)) %/% 2] int out;
+    int p = 0;
+    for (i in 1:L) for (j in i:L) { p += 1; out[p] = j; }
+    return out;
+}
+
+// Pairs i < j: the entries of a double-centred matrix that determine it
+// (each diagonal entry is minus the sum of its row's off-diagonal entries).
+array[] int off_first(int L) {
+    array[(L * (L - 1)) %/% 2] int out;
+    int p = 0;
+    for (i in 1:L) for (j in (i + 1):L) { p += 1; out[p] = i; }
+    return out;
+}
+
+array[] int off_second(int L) {
+    array[(L * (L - 1)) %/% 2] int out;
+    int p = 0;
+    for (i in 1:L) for (j in (i + 1):L) { p += 1; out[p] = j; }
+    return out;
+}
+
+// Distinct bin edges (adjacent bins share one), in order of first appearance.
+int count_edges(array[,] real bin_length) {
+    int n = 0;
+    array[2 * size(bin_length)] real seen;
+    for (b in 1:size(bin_length)) for (s in 1:2) {
+        int found = 0;
+        for (k in 1:n) if (abs(seen[k] - bin_length[b, s]) < 1e-12) found = 1;
+        if (found == 0) { n += 1; seen[n] = bin_length[b, s]; }
+    }
+    return n;
+}
+
+vector bin_edges(array[,] real bin_length, int n_edges) {
+    vector[n_edges] out;
+    int n = 0;
+    for (b in 1:size(bin_length)) for (s in 1:2) {
+        int found = 0;
+        for (k in 1:n) if (abs(out[k] - bin_length[b, s]) < 1e-12) found = 1;
+        if (found == 0) { n += 1; out[n] = bin_length[b, s]; }
+    }
+    return out;
+}
+
+// Index into `edges` of each bin's lower (side 1) or upper (side 2) bound.
+array[] int edge_index(array[,] real bin_length, vector edges, int side) {
+    array[size(bin_length)] int out;
+    for (b in 1:size(bin_length))
+        for (k in 1:rows(edges)) if (abs(edges[k] - bin_length[b, side]) < 1e-12) out[b] = k;
+    return out;
+}
+
+// Haplotype pairs times genome length, per (bin, leaf pair), bins fastest.
+vector pair_exposure(array[] int n_samples, real cm, int n_bins, array[] int pi, array[] int pj) {
+    int P = size(pi);
+    vector[n_bins * P] out;
+    for (p in 1:P) {
+        real pairs = pi[p] == pj[p] ? n_samples[pi[p]] * (n_samples[pi[p]] - 1) / 2.0
+                                    : n_samples[pi[p]] * 1.0 * n_samples[pj[p]];
+        for (b in 1:n_bins) out[(p - 1) * n_bins + b] = cm * pairs;
+    }
+    return out;
+}
+
+array[] int flat_counts(array[,,] int ibd_count, array[] int pi, array[] int pj) {
+    int B = size(ibd_count);
+    int P = size(pi);
+    array[B * P] int out;
+    for (p in 1:P) for (b in 1:B) out[(p - 1) * B + b] = ibd_count[b, pi[p], pj[p]];
+    return out;
+}
+
+// ---- IBD ------------------------------------------------------------------------
+// Segments per pair per cM by bin and branch, for a pair entering the branch together:
+//   (1 / 50N) int_s^e t exp(-(t - s)/N) (exp(-u t/50) - exp(-v t/50)) dt  =  g(u) - g(v),
+//   g(u) = [exp(-u s/50)(c s + 1) - surv exp(-u e/50)(c e + 1)] / (50 N c^2),  c = u/50 + 1/N.
+// exp(-u height / 50) is computed once per (event, bin edge); root_tail = exp(-u T_max / 50).
+matrix segment_density(vector Ne, vector start, vector end, array[] int start_event,
+                       array[] int end_event, vector heights, vector u50, vector root_tail,
+                       array[] int lo, array[] int hi) {
+    int n = rows(Ne);
+    int E = rows(heights);
+    int K = rows(u50);
+    array[E] vector[K] decay;
+    for (e in 1:E) decay[e] = exp(-u50 * heights[e]);
+    matrix[size(lo), n] dens;
+    for (a in 1:n) {
+        real surv = exp(-(end[a] - start[a]) / Ne[a]);
+        vector[K] c = u50 + 1.0 / Ne[a];
+        vector[K] at_start = start_event[a] == 0 ? rep_vector(1.0, K) : decay[start_event[a]];
+        vector[K] at_end = end_event[a] == 0 ? at_start .* root_tail : decay[end_event[a]];
+        vector[K] g = (at_start .* (c * start[a] + 1.0) - surv * (at_end .* (c * end[a] + 1.0)))
+                      ./ square(c) / (50.0 * Ne[a]);
+        dens[:, a] = g[lo] - g[hi];
+    }
+    return dens;
+}
+
+// One sweep over the events (any listing that respects the partial order): for every
+// branch a and leaf pair p, the probability that both lineages arrive in a together
+// and uncoalesced.
+//   merge x, y -> z:   T[z, z] = surv_x T[x, x] + surv_y T[y, y] + T[x, y] + T[y, x];
+//                      T[z, w] = T[x, w] + T[y, w] for every other open branch w
+//   admixture x -> y (f), z (1 - f):  S = surv_x T[x, x];  T[y, y] = f^2 S;
+//                      T[z, z] = (1 - f)^2 S;  T[y, z] = T[z, y] = f (1 - f) S;
+//                      T[y, w] = f T[x, w], T[z, w] = (1 - f) T[x, w]
+matrix arriving_mass(vector surv, array[] real fractions, array[] int event_admix,
+                     array[,] int event_nodes, array[] int n_open, array[,] int open,
+                     int L, array[] int pi, array[] int pj) {
+    int n = rows(surv);
+    array[n, n] matrix[L, L] T;
+    for (i in 1:L) for (j in 1:L) {
+        T[i, j] = rep_matrix(0.0, L, L);
+        T[i, j][i, j] = 1.0;
+    }
+    for (e in 1:size(event_admix)) {
+        int x = event_nodes[e, 1];
+        int y = event_nodes[e, 2];
+        int z = event_nodes[e, 3];
+        if (event_admix[e] == 0) {
+            T[z, z] = surv[x] * T[x, x] + surv[y] * T[y, y] + T[x, y] + T[y, x];
+            for (k in 1:n_open[e]) {
+                int w = open[e, k];
+                T[z, w] = T[x, w] + T[y, w];
+                T[w, z] = T[w, x] + T[w, y];
+            }
+        } else {
+            real f = fractions[event_admix[e]];
+            matrix[L, L] S = surv[x] * T[x, x];
+            T[y, y] = square(f) * S;
+            T[z, z] = square(1.0 - f) * S;
+            T[y, z] = f * (1.0 - f) * S;
+            T[z, y] = T[y, z];
+            for (k in 1:n_open[e]) {
+                int w = open[e, k];
+                T[y, w] = f * T[x, w];
+                T[z, w] = (1.0 - f) * T[x, w];
+                T[w, y] = f * T[w, x];
+                T[w, z] = (1.0 - f) * T[w, x];
+            }
+        }
+    }
+    matrix[n, size(pi)] arrive;
+    for (a in 1:n) for (p in 1:size(pi)) arrive[a, p] = T[a, a][pi[p], pj[p]];
+    return arrive;
+}
+
+// Expected segments per pair per cM, by bin and leaf pair (symmetric matrices).
+array[] matrix ibd_expected(vector Ne, vector start, vector end, array[] int start_event,
+                            array[] int end_event, vector heights, array[] real fractions,
+                            array[] int event_admix, array[,] int event_nodes, array[] int n_open,
+                            array[,] int open, vector u50, vector root_tail, array[] int lo,
+                            array[] int hi, int L, array[] int pi, array[] int pj) {
+    matrix[size(lo), size(pi)] number
+        = segment_density(Ne, start, end, start_event, end_event, heights, u50, root_tail, lo, hi)
+          * arriving_mass(exp(-(end - start) ./ Ne), fractions, event_admix, event_nodes, n_open, open,
+                          L, pi, pj);
+    array[size(lo)] matrix[L, L] out;
+    for (b in 1:size(lo)) {
+        for (p in 1:size(pi)) {
+            out[b][pi[p], pj[p]] = number[b, p];
+            out[b][pj[p], pi[p]] = number[b, p];
+        }
+    }
+    return out;
+}
+
+// The expected counts as one vector over (bin, leaf pair), bins fastest.
+vector ibd_flat(array[] matrix number, array[] int pi, array[] int pj) {
+    int B = size(number);
+    int P = size(pi);
+    vector[B * P] out;
+    for (p in 1:P) for (b in 1:B) out[(p - 1) * B + b] = number[b][pi[p], pj[p]];
+    return out;
+}
+
+// ---- SNP ------------------------------------------------------------------------
+// route[a, i] = probability that leaf i's lineage passes through branch a.
+matrix route_probabilities(array[] real fractions, array[] int event_admix,
+                           array[,] int event_nodes, int n, int L) {
+    matrix[n, L] route = rep_matrix(0.0, n, L);
+    for (i in 1:L) route[i, i] = 1.0;
+    for (e in 1:size(event_admix)) {
+        int x = event_nodes[e, 1];
+        int y = event_nodes[e, 2];
+        int z = event_nodes[e, 3];
+        if (event_admix[e] == 0) {
+            route[z] = route[x] + route[y];
+        } else {
+            real f = fractions[event_admix[e]];
+            route[y] = f * route[x];
+            route[z] = (1.0 - f) * route[x];
+        }
+    }
+    return route;
+}
+
+// W = C V C with V[i, j] = sum over branches (not the root) of route_i route_j length / Ne.
+matrix centred_drift(array[] real fractions, array[] int event_admix, array[,] int event_nodes,
+                     vector start, vector end, vector Ne, int root, int L) {
+    int n = rows(Ne);
+    matrix[n, L] route = route_probabilities(fractions, event_admix, event_nodes, n, L);
+    vector[n] drift = (end - start) ./ Ne;
+    drift[root] = 0;
+    matrix[L, L] V = route' * diag_pre_multiply(drift, route);
+    vector[L] row_means;
+    for (i in 1:L) row_means[i] = mean(V[i]);
+    real grand_mean = mean(row_means);
+    return V - rep_matrix(row_means, L) - rep_matrix(row_means', L) + grand_mean;
+}
+
+vector upper_entries(matrix M, array[] int pi, array[] int pj) {
+    vector[size(pi)] out;
+    for (p in 1:size(pi)) out[p] = M[pi[p], pj[p]];
+    return out;
+}

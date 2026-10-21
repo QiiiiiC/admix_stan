@@ -1,307 +1,165 @@
+"""The space of admixture graphs on fixed leaves, and the moves between graphs.
+
+Moves (each changes only the topology; parameters are fitted per graph):
+
+    re-merge   detach a branch from the merge consuming it, merge it with another
+               branch: NNI, SPR and re-rooting of the tree part, and moving where an
+               admixture source joins
+    add        split a branch by a new admixture; its second source merges with a branch
+    remove     detach one source of an admixture and fuse the other back
+    relocate   remove then add as one move (only the end point is scored): moves an
+               admixture to another population without passing through a graph with
+               one admixture fewer
+
+A `Space` constrains the graphs; the constraints are checked on every proposed graph,
+so every move stays reversible.  `neighbours` gives the proposal: one move chosen
+uniformly, q(g -> g') = multiplicity / total.  `enumerate_space` lists a whole space
+by breadth-first search from one tree (small spaces only).
+
+Counts on four leaves with at most one admixture: 15 trees + 138 graphs with no bubble
+and no ghost; 15 + 318 with both allowed.  Three leaves, no bubble, ghosts allowed
+(the three-leaf studies' space): 3 + 18.
 """
-Enumerate all distinct admixture-graph topologies on a fixed set of leaf
-populations, with at most `max_admix` admixture events, for the IBD / mixed
-demographic model.
+from __future__ import annotations
 
-Design (see discussion):
-  * Generate via the BACKWARD coalescent process (start with the leaves as
-    active lineages; repeatedly either MERGE two active lineages into one
-    ancestor, or ADMIX one active lineage into two fresh parent lineages).
-    Stop when a single active lineage (the root) remains.
-  * Two event-histories that yield the same DAG are the SAME topology -- the
-    factorial blow-up the user noticed is just event-ordering. We therefore
-    deduplicate by graph isomorphism (leaves labelled, internal nodes
-    unlabelled, MERGE children unordered, ADMIX parents unordered).
-  * We do NOT contract degree-2 "passthrough" admixture-source segments:
-    in the IBD/demographic model every branch segment carries its own
-    Ne / time, so such segments are real model structure, not f-statistic
-    degeneracy.
+from dataclasses import dataclass
 
-Pruning gate (structural + counting only, as chosen):
-  * structural: drop the trivial "bubble" admixture (the two admixture
-    sources merge directly back with each other and nothing else) -- the
-    admixture proportion is non-identifiable there.
-  * counting: keep only graphs with #params p <= #independent statistics m.
-    For the IBD model m = (n*(n+1)/2) * n_bins, which is large, so this
-    rarely binds -- but it is checked and reported.
-
-The de-duplicated topologies are returned as `DemographicTopology` objects
-(one canonical event ordering each), ready for the existing Stan pipeline.
-"""
-
-from itertools import combinations
-import networkx as nx
+from .graph import ADMIX, MERGE, Graph
 
 
-# ----------------------------------------------------------------------
-# State representation
-#   nx.DiGraph, edges point ancestor -> descendant (parent -> child).
-#   node attrs:  kind  in {'leaf','internal'}
-#                label (leaf name, '' for internal)
-#                active (bool) -- on the current backward frontier
-# ----------------------------------------------------------------------
-
-def _sig(d):
-    """Node signature used for isomorphism (kind + leaf label + active)."""
-    return f"{d['kind']}|{d.get('label','')}|{int(d['active'])}"
+@dataclass(frozen=True)
+class Space:
+    max_admix: int = 1
+    bubbles: bool = False         # an admixture whose two sources merge with each other next
+    ghost: bool = False           # a source that joins only after every other lineage has merged
+    targets: str = "any"          # "any" or "leaves": which branches may be admixed
 
 
-def _wl(g):
-    for n, d in g.nodes(data=True):
-        d['_sig'] = _sig(d)
-    return nx.weisfeiler_lehman_graph_hash(g, node_attr='_sig', iterations=4)
+def allowed(g, sp):
+    """Constraints a graph must satisfy.  Always excluded: the root lineage admixed
+    with itself (its two sources merging into the root)."""
+    if g.n_admix() > sp.max_admix:
+        return False
+    con, root = g.consumer(), g.root()
+    for kind, ins, outs in g.events.values():
+        if kind != ADMIX:
+            continue
+        if sp.targets == "leaves" and ins[0] not in g.leaves:
+            return False
+        y, z = outs
+        together = con.get(y) is not None and con.get(y) == con.get(z)
+        if together and g.events[con[y]][2][0] == root:
+            return False
+        if together and not sp.bubbles:
+            return False
+        if not sp.ghost and any(s in con and g.events[con[s]][0] == MERGE and g.events[con[s]][2][0] == root
+                                for s in outs):
+            return False
+    return True
 
 
-def _iso(g1, g2):
-    return nx.is_isomorphic(
-        g1, g2, node_match=lambda a, b: _sig(a) == _sig(b))
-
-
-def _initial(leaves):
-    g = nx.DiGraph()
-    for x in leaves:
-        g.add_node(x, kind='leaf', label=x, active=True)
+def caterpillar(leaves):
+    g = Graph(tuple(leaves))
+    cur = leaves[0]
+    for x in leaves[1:]:
+        p = g.fresh("m")
+        g.events[g.fresh("E")] = (MERGE, (cur, x), (p,))
+        cur = p
     return g
 
 
-def _active(g):
-    return [n for n, d in g.nodes(data=True) if d['active']]
-
-
-def _fresh(g):
-    ints = [n for n in g.nodes if isinstance(n, int)]
-    return (max(ints) + 1) if ints else 0
-
-
-def _merge(g, x, y):
-    h = g.copy()
-    m = _fresh(h)
-    h.add_node(m, kind='internal', label='', active=True)
-    h.add_edge(m, x); h.add_edge(m, y)
-    h.nodes[x]['active'] = False
-    h.nodes[y]['active'] = False
-    return h
-
-
-def _admix(g, x):
-    h = g.copy()
-    p1 = _fresh(h); p2 = p1 + 1
-    h.add_node(p1, kind='internal', label='', active=True)
-    h.add_node(p2, kind='internal', label='', active=True)
-    h.add_edge(p1, x); h.add_edge(p2, x)
-    h.nodes[x]['active'] = False
-    return h
-
-
-# ----------------------------------------------------------------------
-# Backward generation with iso-class de-duplication of partial states
-# ----------------------------------------------------------------------
-
-def _generate(leaves, max_admix):
-    start = _initial(leaves)
-    # stack of (graph, admix_remaining)
-    stack = [(start, max_admix)]
-    seen = {}          # (budget, wl) -> [rep graphs]   (avoid re-expanding iso states)
-    completed = {}     # wl -> [rep graphs]             (distinct finished topologies)
-
-    def seen_before(store, g, *extra):
-        key = (extra, _wl(g))
-        bucket = store.setdefault(key, [])
-        for r in bucket:
-            if _iso(r, g):
-                return True
-        bucket.append(g)
-        return False
-
-    while stack:
-        g, budget = stack.pop()
-        if seen_before(seen, g, budget):
+def moves(g, sp):
+    """Every move from g as (kind, args, new graph), before the space's constraints."""
+    out, root, con = [], g.root(), g.consumer()
+    for b in g.branches():
+        if b not in con or g.events[con[b]][0] != MERGE:
             continue
-        act = _active(g)
-        if len(act) == 1:                       # reached the root -> a topology
-            seen_before(completed, g)           # de-dup ignoring budget
+        h = g.copy()
+        c = h.detach(b)
+        below = h.down(b)
+        for t in h.branches():
+            if t not in below and t != c:
+                n = h.copy(); n.attach(b, t)
+                out.append(("re-merge", (b, t), n))
+    if g.n_admix() < sp.max_admix:
+        for x in g.branches():
+            if x == root or (sp.targets == "leaves" and x not in g.leaves):
+                continue
+            h = g.copy()
+            _, z = h.split(x)
+            below = h.down(z)
+            for t in h.branches():
+                if t not in below:
+                    n = h.copy(); n.attach(z, t)
+                    out.append(("add", (x, t), n))
+    for a, (kind, ins, outs) in g.events.items():
+        if kind != ADMIX:
             continue
-        for x, y in combinations(sorted(act, key=str), 2):
-            stack.append((_merge(g, x, y), budget))
-        if budget > 0:
-            for x in act:
-                stack.append((_admix(g, x), budget - 1))
-
-    out = []
-    for bucket in completed.values():
-        out.extend(bucket)
+        for drop in outs:
+            if drop in con and g.events[con[drop]][0] == MERGE:
+                keep = outs[1] if drop == outs[0] else outs[0]
+                h = g.copy(); h.detach(drop); h.unsplit(a, keep)
+                out.append(("remove", (a, drop), h))
     return out
 
 
-# ----------------------------------------------------------------------
-# Structural classification + pruning
-# ----------------------------------------------------------------------
+def _add_space(sp, g):
+    """The add moves from an intermediate graph are not limited by its own admixture count."""
+    return Space(max_admix=g.n_admix() + 1, bubbles=sp.bubbles, ghost=sp.ghost, targets=sp.targets)
 
-def _roles(g):
-    """Return dict node -> role in {'root','leaf','split','admix'} or None."""
-    role = {}
-    for n, d in g.nodes(data=True):
-        ind, outd = g.in_degree(n), g.out_degree(n)
-        if d['kind'] == 'leaf':
-            role[n] = 'leaf'
-        elif ind == 0 and outd == 2:
-            role[n] = 'root'
-        elif ind == 1 and outd == 2:
-            role[n] = 'split'
-        elif ind == 2 and outd == 1:
-            role[n] = 'admix'
-        elif ind == 1 and outd == 1:
-            role[n] = 'segment'         # passthrough admixture-source segment
+
+def neighbours(g, sp, relocate=False):
+    """key -> [multiplicity, graph]: the graphs one valid move away."""
+    here, out = g.key(), {}
+    found = [n for _, _, n in moves(g, sp)]
+    if relocate:
+        found += [n2 for kind, _, n in moves(g, sp) if kind == "remove"
+                  for kind2, _, n2 in moves(n, _add_space(sp, n)) if kind2 == "add"]
+    for n in found:
+        if not allowed(n, sp):
+            continue
+        k = n.key()
+        if k != here:
+            out.setdefault(k, [0, n])[0] += 1
+    return out
+
+
+def enumerate_space(sp, leaves, relocate=False):
+    """Every graph reachable from one tree: key -> graph, and key -> neighbours."""
+    start = caterpillar(list(leaves))
+    seen, nbrs, frontier = {start.key(): start}, {}, [start]
+    while frontier:
+        nxt = []
+        for g in frontier:
+            nbrs[g.key()] = neighbours(g, sp, relocate)
+            for k, (_, h) in nbrs[g.key()].items():
+                if k not in seen:
+                    seen[k] = h; nxt.append(h)
+        frontier = nxt
+    return seen, nbrs
+
+
+def readable(g, leaves=None):
+    """The same graph with readable names: merges named by the leaves below them,
+    admixture sources <child>1 / <child>2, events named after their output (merges) or
+    <child>_admix.  Keys are unchanged.  Leaves keep their order."""
+    leaves = list(leaves or g.leaves)
+    out = Graph(tuple(leaves))
+    name = {x: x for x in leaves}
+    for e in g.listing():
+        kind, ins, outs = g.events[e]
+        if kind == MERGE:
+            below = "".join(x for x in leaves if x in g.down(outs[0]))
+            p = below if below not in out.branches() else f"{below}_{len(out.events)}"
+            if outs[0] == g.root():
+                p = "root"
+            out.merge(name[ins[0]], name[ins[1]], p)
+            name[outs[0]] = p
         else:
-            role[n] = None
-    return role
-
-
-def _is_trivial_bubble(g):
-    """True if some admixture's two sources merge straight back together
-    with nothing else attached -> non-identifiable proportion."""
-    for a in g.nodes:
-        parents = list(g.predecessors(a))
-        if len(parents) != 2:
-            continue
-        p1, p2 = parents
-        gp1 = list(g.predecessors(p1))
-        gp2 = list(g.predecessors(p2))
-        if (g.out_degree(p1) == 1 and g.out_degree(p2) == 1
-                and len(gp1) == 1 and gp1 == gp2):
-            # p1,p2 are sole-purpose sources sharing one common ancestor m
-            return True
-    return False
-
-
-def _n_admix(g):
-    return sum(1 for n in g.nodes if g.in_degree(n) == 2)
-
-
-def _param_count(g, n_bins, model='ibd', nvarying=True):
-    """Free parameters of the demographic model for this topology."""
-    n_nodes = g.number_of_nodes()
-    n_events = sum(1 for n in g.nodes if g.in_degree(n) == 2) \
-        + sum(1 for n in g.nodes if g.out_degree(n) == 2 and g.in_degree(n) >= 1)
-    # events = #admix + #merge(non-root) ; root merge also an event:
-    n_events = (g.number_of_nodes() - len([n for n in g.nodes
-                                           if g.nodes[n]['kind'] == 'leaf']))
-    n_admix = _n_admix(g)
-    ne = n_nodes if nvarying else 1
-    times = n_events
-    return ne + times + n_admix
-
-
-def _stat_count(n_leaves, n_bins, model='ibd'):
-    if model == 'snp':
-        return n_leaves * (n_leaves - 1) // 2
-    ibd = n_leaves * (n_leaves + 1) // 2 * n_bins
-    if model == 'ibd':
-        return ibd
-    return ibd + n_leaves * (n_leaves - 1) // 2   # mixed
-
-
-# ----------------------------------------------------------------------
-# Convert a distinct DAG to a DemographicTopology (one canonical ordering)
-# ----------------------------------------------------------------------
-
-def _to_demography(g, leaves):
-    from .demography import DemographicTopology
-    dem = DemographicTopology(list(leaves))
-    name = {n: n for n in g.nodes if g.nodes[n]['kind'] == 'leaf'}
-    counter = [0]
-
-    def newname():
-        counter[0] += 1
-        return f"I{counter[0]}"
-
-    active = set(n for n, d in g.nodes(data=True) if d['kind'] == 'leaf')
-    done = set()
-
-    def emit_admix(child):
-        p1, p2 = sorted(g.predecessors(child), key=str)
-        for p in (p1, p2):
-            name[p] = newname()
-        dem.add_admixture_event(name[child], name[p1], name[p2])
-        active.discard(child); active.update([p1, p2])
-        done.update([p1, p2])
-
-    while len(active) > 1:
-        progressed = False
-        # prefer a ready MERGE (a node whose both children are active)
-        for m in g.nodes:
-            if m in done or g.nodes[m]['kind'] == 'leaf':
-                continue
-            kids = list(g.successors(m))
-            if g.out_degree(m) == 2 and all(k in active for k in kids):
-                name[m] = newname()
-                c1, c2 = sorted(kids, key=lambda k: name[k])
-                dem.add_merge_event(name[c1], name[c2], name[m])
-                active.difference_update(kids); active.add(m)
-                done.add(m)
-                progressed = True
-                break
-        if progressed:
-            continue
-        # otherwise perform a ready ADMIX (an active node with two parents)
-        for x in sorted(active, key=str):
-            if g.in_degree(x) == 2 and not all(p in done for p in g.predecessors(x)):
-                emit_admix(x)
-                progressed = True
-                break
-        if not progressed:
-            raise RuntimeError("could not linearise topology (unexpected structure)")
-
-    dem.finalize_root()
-    return dem
-
-
-# ----------------------------------------------------------------------
-# Public API
-# ----------------------------------------------------------------------
-
-def enumerate_topologies(leaves, max_admix=2, n_bins=10, model='ibd',
-                         nvarying=True, drop_bubbles=True, verbose=True):
-    """Return a list of (DemographicTopology, info-dict) for every distinct,
-    structurally-valid, identifiable-by-counting topology."""
-    raw = _generate(list(leaves), max_admix)
-    n = len(leaves)
-    m = _stat_count(n, n_bins, model)
-
-    kept, by_a = [], {}
-    n_bubble = n_overparam = n_badrole = 0
-    for g in raw:
-        roles = _roles(g)
-        if any(r is None for r in roles.values()):
-            n_badrole += 1
-            continue
-        if drop_bubbles and _is_trivial_bubble(g):
-            n_bubble += 1
-            continue
-        p = _param_count(g, n_bins, model, nvarying)
-        if p > m:
-            n_overparam += 1
-            continue
-        a = _n_admix(g)
-        by_a[a] = by_a.get(a, 0) + 1
-        kept.append((g, {'n_admix': a, 'n_params': p, 'n_stats': m}))
-
-    if verbose:
-        print(f"leaves={list(leaves)}  max_admix={max_admix}  model={model}")
-        print(f"raw finished DAGs (iso-distinct): {len(raw)}")
-        print(f"  dropped (bad role / non-binary): {n_badrole}")
-        print(f"  dropped (trivial bubble)        : {n_bubble}")
-        print(f"  dropped (p>m, p={'?'} m={m})    : {n_overparam}")
-        print(f"kept topologies: {len(kept)}")
-        for a in sorted(by_a):
-            print(f"    {a} admixture event(s): {by_a[a]}")
-
-    return [(_to_demography(g, leaves), info) for g, info in kept]
-
-
-if __name__ == "__main__":
-    import sys
-    nleaf = int(sys.argv[1]) if len(sys.argv) > 1 else 5
-    kmax = int(sys.argv[2]) if len(sys.argv) > 2 else 2
-    names = [chr(ord('A') + i) for i in range(nleaf)]
-    res = enumerate_topologies(names, max_admix=kmax, verbose=True)
+            base = name[ins[0]]
+            s1, s2 = f"{base}1", f"{base}2"
+            while s1 in out.branches() or s2 in out.branches():
+                base += "_"; s1, s2 = f"{base}1", f"{base}2"
+            out.admix(name[ins[0]], s1, s2)
+            name[outs[0]], name[outs[1]] = s1, s2
+    return out

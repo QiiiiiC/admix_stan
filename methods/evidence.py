@@ -34,7 +34,7 @@ from .models import _block
 
 def param_layout(spec, data):
     """[(name, size, lower, upper, scalar)] for every parameter, in declaration order."""
-    block = re.sub(r"//[^\n]*", "", _block(spec.path.read_text(), "parameters"))
+    block = re.sub(r"//[^\n]*", "", _block(spec.source, "parameters"))
     ints = {k: v for k, v in data.items() if isinstance(v, (int, np.integer))}
     out = []
     for decl in (d.strip() for d in block.split(";")):

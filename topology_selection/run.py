@@ -7,7 +7,7 @@
 
 The space is every graph on a, b, c, d with at most one admixture, no bubble and no
 ghost source (153 graphs).  Each graph is fitted once with the per-branch model
-(branch_model/), Pathfinder 3 starts x 1 path; its score is the best-path ELBO.
+(methods/stan), Pathfinder 3 starts x 1 path; its score is the best-path ELBO.
 
 A search only ever needs the score of graphs it proposes, and a graph's score is fixed
 once fitted, so a search replayed on the enumeration's cache is exactly the search that
@@ -28,13 +28,18 @@ import time
 import numpy as np
 from scipy.special import logsumexp
 
-import graphs as gr
 
 HERE = Path(__file__).resolve().parent
-STUDY = gr.ROOT / "simulation_study" / "four_leaf_b_admixture_growth_ne"
+ROOT = HERE.parent
+sys.path.insert(0, str(ROOT))
+from methods import graph_search as gs
+from methods.models import MODELS
+
+SPEC = MODELS["mixed_Nsmooth_poisson"]
+STUDY = ROOT / "simulation_study" / "four_leaf_b_admixture_growth_ne"
 DESIGNS = {"growth": STUDY, "varying": STUDY.parent / "four_leaf_b_admixture_varying_ne"}
 DATASETS = [(d, cm, 0) for d in DESIGNS for cm in (100, 1000)]
-SPACE = gr.Space(max_admix=1)
+SPACE = gs.Space(max_admix=1)
 LEAVES = "abcd"
 SEEDS = (1, 7, 13)
 logging.getLogger("cmdstanpy").setLevel(logging.ERROR)
@@ -61,15 +66,15 @@ def observations(ds):
 
 
 def fit_graph(model, g, obs, edges, n_haploid, T_max):
-    import topology as tp
-    from methods import fitting
-    data = tp.stan_data(gr.to_topology(g), obs, edges, n_haploid, T_max)
+    from methods import fitting, stan_data
+    data = stan_data.stan_data(g, obs, SPEC, edges=edges, n_haploid=n_haploid, T_max=T_max)
     starts, t0 = [], time.monotonic()
     for seed in SEEDS:
         with tempfile.TemporaryDirectory() as tmp:
             try:
-                fit = model.pathfinder(data=data, inits=fitting.initial(data, tp.SPEC, seed), seed=seed, num_paths=1,
+                fit = model.pathfinder(data=data, inits=fitting.initial(data, SPEC, seed), seed=seed, num_paths=1,
                                        draws=1000, num_single_draws=1000, psis_resample=False, calculate_lp=True,
+                                       history_size=fitting.HISTORY_SIZE,
                                        output_dir=tmp, sig_figs=12, show_console=False)
                 cols = list(fit.column_names)
                 arr = np.asarray(fit.draws()).reshape(-1, len(cols))
@@ -84,10 +89,9 @@ def fit_graph(model, g, obs, edges, n_haploid, T_max):
 
 
 def fit(out, workers):
-    from cmdstanpy import CmdStanModel
-    import topology as tp
-    model = CmdStanModel(stan_file=str(tp.STAN_FILE))
-    seen, _ = gr.enumerate_space(SPACE, LEAVES)
+    from methods.models import normalized_model
+    model = normalized_model(SPEC, out.parent / "models")
+    seen, _ = gs.enumerate_space(SPACE, LEAVES)
     for ds in DATASETS:
         dest = out / name(ds) / "fits"; dest.mkdir(parents=True, exist_ok=True)
         obs, edges, n_haploid, T_max = observations(ds)
@@ -117,8 +121,9 @@ def log_prior(seen):
 
 
 def walk(nbrs, score, prior, start, beta, steps, rng):
-    """Metropolis-Hastings over graphs on cached scores.  Returns the order in which
-    graphs were first scored (the fits a live run would make)."""
+    """Metropolis-Hastings over graphs on cached scores.  Returns the graphs in the order
+    they were first scored (the fits a live run would make), and for each the number of
+    fits after which its score is known: a walk fits one graph per proposal."""
     total = {k: sum(m for m, _ in n.values()) for k, n in nbrs.items()}
     cur, scored = start, [start]
     known = {start}
@@ -131,26 +136,31 @@ def walk(nbrs, score, prior, start, beta, steps, rng):
                  + np.log(nbrs[new][cur][0] / total[new]) - np.log(nbrs[cur][new][0] / total[cur]))
         if np.log(rng.uniform()) < log_a:
             cur = new
-    return scored
+    return dict(scored=scored, known=list(range(1, len(scored) + 1)))
 
 
-def greedy(nbrs, score, start, allowed=lambda k: True):
-    """Score every neighbour, move to the best if it improves; stop at a local optimum."""
-    cur, scored, known = start, [start], {start}
+def greedy(nbrs, score, start, allowed=lambda k: True, offset=0, done=()):
+    """Score every neighbour, move to the best if it improves; stop at a local optimum.
+    A step fits its whole neighbourhood before choosing, so every graph of a step is
+    known only once the step's last fit is done.  `done`: graphs already scored (an
+    earlier phase), counted from `offset`."""
+    cur, scored, known, seen = start, [], [], set(done)
+    if start not in seen:
+        seen.add(start); scored.append(start); known.append(offset + 1)
     while True:
         cand = [k for k in nbrs[cur] if allowed(k)]
-        for k in cand:
-            if k not in known:
-                known.add(k); scored.append(k)
+        new = [k for k in cand if k not in seen]
+        seen.update(new); scored += new
+        known += [offset + len(scored)] * len(new)
         best = max(cand, key=score.get)
         if score[best] <= score[cur]:
-            return scored
+            return dict(scored=scored, known=known)
         cur = best
 
 
 def search(out, chains, steps):
-    seen, nbrs = gr.enumerate_space(SPACE, LEAVES)
-    _, nbrs_rel = gr.enumerate_space(SPACE, LEAVES, relocate=True)
+    seen, nbrs = gs.enumerate_space(SPACE, LEAVES)
+    _, nbrs_rel = gs.enumerate_space(SPACE, LEAVES, relocate=True)
     trees = [k for k, g in seen.items() if g.n_admix() == 0]
     prior = log_prior(seen)
     for ds in DATASETS:
@@ -169,9 +179,9 @@ def search(out, chains, steps):
         stepwise = []
         for t in trees:                      # TreeMix-like: best tree first, then the full space
             first = greedy(nbrs, score, t, allowed=lambda k: seen[k].n_admix() == 0)
-            best_tree = max(first, key=score.get)
-            rest = greedy(nbrs, score, best_tree)
-            stepwise.append(first + [k for k in rest if k not in first])
+            best_tree = max(first["scored"], key=score.get)
+            rest = greedy(nbrs, score, best_tree, offset=len(first["scored"]), done=first["scored"])
+            stepwise.append(dict(scored=first["scored"] + rest["scored"], known=first["known"] + rest["known"]))
         runs["stepwise (trees, then all)"] = stepwise
         (out / name(ds) / "search.json").write_text(json.dumps(runs))
         print(f"{name(ds)}: searches done", flush=True)
@@ -180,7 +190,7 @@ def search(out, chains, steps):
 # ---------------------------------------------------------------------------
 def report(out):
     from summarize import build
-    seen, nbrs = gr.enumerate_space(SPACE, LEAVES)
+    seen, nbrs = gs.enumerate_space(SPACE, LEAVES)
     build(out, DATASETS, name, seen, log_prior(seen), load_scores, nbrs)
 
 

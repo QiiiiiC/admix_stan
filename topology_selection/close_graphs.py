@@ -20,7 +20,7 @@ import numpy as np
 from scipy.special import logsumexp
 
 import run
-from methods.demography import DemographicTopology
+from methods.graph import Graph
 
 OUT = run.HERE / "runs" / "default" / "close_graphs"
 CASES = [("growth", 100, r) for r in range(20)] + [("growth", 1000, r) for r in range(5)]
@@ -28,15 +28,15 @@ CASES = [("growth", 100, r) for r in range(20)] + [("growth", 1000, r) for r in 
 
 def graphs():
     """Readable branch names; the events, in listing order, are named in EVENTS."""
-    t = DemographicTopology(list("abcd"))
-    t.add_admixture_event("b", "b1", "b2"); t.add_merge_event("a", "b1", "ab")
-    t.add_merge_event("b2", "c", "cb2"); t.add_merge_event("cb2", "d", "cdb2"); t.add_merge_event("ab", "cdb2", "root")
-    g1 = DemographicTopology(list("abcd"))
-    g1.add_admixture_event("b", "b1", "b2"); g1.add_merge_event("a", "b1", "ab")
-    g1.add_merge_event("b2", "d", "db2"); g1.add_merge_event("db2", "c", "cdb2"); g1.add_merge_event("ab", "cdb2", "root")
-    g2 = DemographicTopology(list("abcd"))
-    g2.add_admixture_event("b", "b1", "b2"); g2.add_merge_event("a", "b1", "ab")
-    g2.add_merge_event("c", "d", "cd"); g2.add_merge_event("cd", "b2", "cdb2"); g2.add_merge_event("ab", "cdb2", "root")
+    t = Graph(list("abcd"))
+    t.admix("b", "b1", "b2"); t.merge("a", "b1", "ab")
+    t.merge("b2", "c", "cb2"); t.merge("cb2", "d", "cdb2"); t.merge("ab", "cdb2", "root")
+    g1 = Graph(list("abcd"))
+    g1.admix("b", "b1", "b2"); g1.merge("a", "b1", "ab")
+    g1.merge("b2", "d", "db2"); g1.merge("db2", "c", "cdb2"); g1.merge("ab", "cdb2", "root")
+    g2 = Graph(list("abcd"))
+    g2.admix("b", "b1", "b2"); g2.merge("a", "b1", "ab")
+    g2.merge("c", "d", "cd"); g2.merge("cd", "b2", "cdb2"); g2.merge("ab", "cdb2", "root")
     return {"T_true": t, "G1": g1, "G2": g2}
 
 
@@ -45,15 +45,16 @@ EVENTS = {"T_true": ["b admix", "a+b1", "b2+c", "+d", "root"],
           "G2": ["b admix", "a+b1", "c+d", "+b2", "root"]}
 
 
-def fit(model, dem, data_args, seeds=run.SEEDS):
-    import topology as tp
-    from methods import fitting
-    data = tp.stan_data(dem, *data_args)
+def fit(model, g, data_args, seeds=run.SEEDS):
+    from methods import fitting, stan_data
+    obs, edges, n_haploid, T_max = data_args
+    data = stan_data.stan_data(g, obs, run.SPEC, edges=edges, n_haploid=n_haploid, T_max=T_max)
     elbos, lws, heights, fs, weights = [], [], [], [], []
     for seed in seeds:
         with tempfile.TemporaryDirectory() as tmp:
-            fit = model.pathfinder(data=data, inits=fitting.initial(data, tp.SPEC, seed), seed=seed, num_paths=1,
+            fit = model.pathfinder(data=data, inits=fitting.initial(data, run.SPEC, seed), seed=seed, num_paths=1,
                                    draws=1000, num_single_draws=1000, psis_resample=False, calculate_lp=True,
+                                   history_size=fitting.HISTORY_SIZE,
                                    output_dir=tmp, sig_figs=12, show_console=False)
             cols = list(fit.column_names)
             arr = np.asarray(fit.draws()).reshape(-1, len(cols))
@@ -71,9 +72,8 @@ def fit(model, dem, data_args, seeds=run.SEEDS):
 
 
 def run_fits(workers=10):
-    from cmdstanpy import CmdStanModel
-    import topology as tp
-    model = CmdStanModel(stan_file=str(tp.STAN_FILE))
+    from methods.models import normalized_model
+    model = normalized_model(run.SPEC, OUT.parents[1] / "models")
     todo = [(ds, g) for ds in CASES for g in graphs() if not (OUT / run.name(ds) / f"{g}.json").exists()]
     cache = {}
 

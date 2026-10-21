@@ -13,7 +13,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from study import CANDIDATES, FRACTIONS, SEMANTICS, build, load_config
+from study import CANDIDATES, FRACTIONS, SEMANTICS, build, event_node, load_config
 
 INK, MUTED, BRANCH = "#0b0b0b", "#52514e", "#3d3d3a"
 ADMIX = "#eb6834"      # admixture source branches (reference categorical slot 2)
@@ -42,20 +42,20 @@ def geometry(name):
     """x of every node, and (y_start, y_end) of every branch."""
     d = build(name); lay = LAYOUT[name]
     x = dict(lay["leaves"]); y0 = {leaf: 0.0 for leaf in x}; y1 = {}
-    for ev in d.ordered_events:
-        if ev["type"] == "MERGE":
-            level = lay["level"][ev["parent"]]
-            for child in ev["children"]:
+    for e in d.listing():
+        kind, ins, outs = d.events[e]
+        level = lay["level"][event_node(d, e)]
+        if kind == "merge":
+            for child in ins:
                 y1[child] = level
-            x[ev["parent"]] = sum(x[c] for c in ev["children"]) / 2
-            y0[ev["parent"]] = level
+            x[outs[0]] = sum(x[c] for c in ins) / 2
+            y0[outs[0]] = level
         else:
-            level = lay["level"][ev["child"]]
-            y1[ev["child"]] = level
-            for source, dx in zip(ev["parents"], lay["admix"][ev["child"]]):
-                x[source] = x[ev["child"]] + dx
+            y1[ins[0]] = level
+            for source, dx in zip(outs, lay["admix"][ins[0]]):
+                x[source] = x[ins[0]] + dx
                 y0[source] = level
-    root = next(n for n in d.nodes if n not in y1)
+    root = d.root()
     y1[root] = 7.45
     return d, x, y0, y1
 
@@ -63,27 +63,28 @@ def geometry(name):
 def draw(ax, name, c):
     d, x, y0, y1 = geometry(name)
     names = SEMANTICS[name]
-    sources = {p: ev["child"] for ev in d.ordered_events if ev["type"] == "ADMIXTURE" for p in ev["parents"]}
+    sources = {src: d.events[e][1][0] for e in d.admixtures() for src in d.events[e][2]}
     # branches: vertical run, then the connector to the parent (merge) or to the sources (admixture)
-    for node in d.nodes:
+    for node in d.branches():
         color = ADMIX if node in sources else BRANCH
         ax.plot([x[node], x[node]], [y0[node], y1[node]], color=color, lw=2.2, solid_capstyle="round")
         mid = (y0[node] + min(y1[node], 7.2)) / 2
         ax.text(x[node] + 0.06, mid, node, fontsize=7.5, color=MUTED, va="center", ha="left",
                 style="italic", bbox=BACK, zorder=6)
-    for ev in d.ordered_events:
-        if ev["type"] == "MERGE":
-            p = ev["parent"]
-            for child in ev["children"]:
+    for e in d.listing():
+        kind, ins, outs = d.events[e]
+        if kind == "merge":
+            p = outs[0]
+            for child in ins:
                 ax.plot([x[child], x[p]], [y0[p], y0[p]], color=BRANCH, lw=2.2, solid_capstyle="round")
             node, level = p, y0[p]
         else:
-            child = ev["child"]
-            for s in ev["parents"]:
+            child = ins[0]
+            for s in outs:
                 ax.plot([x[child], x[s]], [y1[child]] * 2, color=ADMIX, lw=2.2, ls=(0, (3, 1.5)))
             node, level = child, y1[child]
             label, key = FRACTIONS[child]
-            p1, p2 = ev["parents"]
+            p1, p2 = outs
             has = child in names
             ax.text(x[p1] - 0.05, level + 0.28, label if has else "f", fontsize=7.5, color=ADMIX, ha="right",
                     bbox=BACK, zorder=6)
@@ -95,7 +96,7 @@ def draw(ax, name, c):
             weight = "bold"
         else:
             text, weight = f"{node}: no true counterpart", "normal"
-        ha, dx = ("right", -0.1) if ev["type"] == "ADMIXTURE" and x[node] > 2.5 else ("left", 0.1)
+        ha, dx = ("right", -0.1) if kind == "admix" and x[node] > 2.5 else ("left", 0.1)
         ax.text(x[node] + dx, level - 0.16, text, fontsize=8.5, color=INK, weight=weight, ha=ha, va="top",
                 bbox=BACK, zorder=7)
     for leaf, lx in LAYOUT[name]["leaves"].items():

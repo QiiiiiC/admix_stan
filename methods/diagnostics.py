@@ -50,10 +50,6 @@ def fit_summary(sv, weights, obs, n_haploid, edges):
     result["likelihood_summaries"] = {name: parameter_summary(sv[name], weights)
                                       for name in COMPONENTS if name in sv}
     checks, residuals = {}, {}
-    if "ibd_fraction" in pred:
-        residual = obs["ibd_hat"] - pred["ibd_fraction"]
-        checks["ibd_rmse_by_pair"] = np.sqrt(np.mean(residual[:, upper[0], upper[1]]**2, axis=0)).tolist()
-        residuals["ibd_fraction"] = residual.tolist()
     if "ibd_number" in pred:
         expected = np.maximum(pred["ibd_number"] * obs["cm"] * pair_counts(n_haploid), 1e-12)
         counts = obs["ibd_count"]
@@ -92,12 +88,10 @@ def trajectory_reference(size, t0, t1, points=2001):
                 arithmetic=float(np.trapz(n, grid) / (t1 - t0)))
 
 
-def true_parameters(dem):
-    """(name, truth) for every event time then every admixture fraction of a fully
-    parameterised topology, in the order of cumulative_times / admixture_fractions,
-    for recovery and relative-error tables."""
-    out = [(f"t_{ev['parent'] if ev['type'] == 'MERGE' else ev['child']}", t)
-           for ev, t in zip(dem.ordered_events, dem.event_times())]
-    out += [(f"f_{ev['child']}", f) for ev, f in
-            zip([e for e in dem.ordered_events if e["type"] == "ADMIXTURE"], dem.admixture_fractions())]
-    return out
+def true_parameters(history):
+    """(name, truth) for every event height then every admixture fraction of a
+    `graph.History`, in the order of cumulative_times / admixture_fractions, for
+    recovery and relative-error tables."""
+    g = history.graph
+    return ([(f"t_{e}", t) for e, t in zip(g.listing(), history.event_heights())]
+            + [(f"f_{e}", f) for e, f in zip(g.admixtures(), history.fraction_list())])

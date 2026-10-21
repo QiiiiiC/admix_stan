@@ -69,7 +69,7 @@ Greedy and stepwise: from each of the 15 trees.
 by 87–619 nats.  At growth 100 cM the best graph puts b's second source above the (c,d)
 merge, not with c; the truth is third, 5.6 nats behind (posterior 0.004).
 
-**Searches** (found = share of runs that scored the best graph; fits = median, 90th percentile):
+**Searches** (found = share of runs whose search knew the best graph's score; fits = median, 90th percentile, until then):
 
 | search | growth 100 | growth 1000 | varying 100 | varying 1000 |
 |---|---|---|---|---|
@@ -78,14 +78,16 @@ merge, not with c; the truth is third, 5.6 nats behind (posterior 0.004).
 | walk + relocate, β = 1 | 100%, 19 / 35 | 100%, 23 / 40 | 100%, 25 / 40 | 100%, 24 / 40 |
 | greedy | 100% | 73% | 93% | 67% |
 | greedy + relocate | 100% | 100% | 100% | 100% |
-| stepwise (best tree, then all) | 100%, 23 | 100%, 21 | 100%, 21 | 100%, 21 |
+| stepwise (best tree, then all) | 100%, 31 | 100%, 31 | 100%, 31 | 100%, 31 |
 
 - **Walks without relocate get trapped** at the best graph with the wrong population
   admixed (a, c, d or (c,d) instead of b), 600–1,800 nats below the truth.  Leaving needs
   a remove (through a tree hundreds of nats worse); tempering to β = 0.1 does not help.
   Relocate removes the barrier: 100% in every dataset, about 25 fits to the best graph.
 - **Stepwise** (hill-climb over trees, then over the full space) found the best graph in
-  every run with 21–23 fits and stops after ~45–50.
+  every run after 31 fits and stops after 44–48.  Greedy and stepwise fit a whole
+  neighbourhood per step, so a graph counts as found only at the end of its step; a walk
+  fits one graph per proposal.
 - Here the posterior is on one graph, so any search that scores the best graph covers
   all the mass.  The walks are the route to p(G | x) where graphs are close (growth
   100 cM: 0.99 / 0.006 / 0.004).

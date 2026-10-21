@@ -28,12 +28,11 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from methods import blocks, ibd, snp
 from methods import stan_data as stan
-from methods.demography import DemographicTopology, replay as _replay, clades as _clades
+from methods.graph import Graph
+from methods.graph_search import Space, enumerate_space
 from methods.diagnostics import residual_tilt as _residual_tilt, trajectory_reference
 from methods.models import MODELS
 from methods.simulate import add_branch, size_at as _size_at
-from methods.stan_data import smooth_data  # noqa: F401  (re-exported for tests)
-from methods.topologies import canonical, ordered_candidates
 from methods.utils import quiet, save_json, digest  # noqa: F401  (re-exported for the runner)
 
 POPS = ["a", "b", "c"]
@@ -186,41 +185,101 @@ def msprime_demography(c, scenario):
 
 
 # ---------------------------------------------------------------------------
-# Candidate graphs (identical search to b_loop_then_admixture)
+# Candidate graphs: every graph on a, b, c with at most one admixture of a sampled
+# population (no bubble; a source may join above the root), plus the explicit-loop
+# generating graph.  Each graph is one candidate: the per-branch models take the
+# topology, not an event order.  Numbered as before (trees by newick, then admixed
+# graphs by admixed leaf and newick; 22 = explicit loop), so g15 is the backbone.
 # ---------------------------------------------------------------------------
-def replay(events):
-    return _replay(POPS, events)
+SEARCH = Space(max_admix=1, bubbles=False, ghost=True, targets="leaves")
 
 
-def _explicit_loop(merge_order):
-    d = DemographicTopology(POPS)
-    d.add_admixture_event("b", "loop1", "loop2")
-    d.add_merge_event("loop1", "loop2", "anc_b")
-    d.add_admixture_event("anc_b", "b.1", "b.2")
-    for side in merge_order:
-        if side == "left":
-            d.add_merge_event("a", "b.1", "left")
+def clades(g):
+    """Lineage labels below every branch; admixture sources start a clade of their own."""
+    out = {x: {x} for x in g.leaves}
+    for e in g.listing():
+        kind, ins, outs = g.events[e]
+        if kind == "admix":
+            out.update({src: {src} for src in outs})
         else:
-            d.add_merge_event("b.2", "c", "right")
-    d.add_merge_event("left", "right", "root")
-    return d
+            out[outs[0]] = out[ins[0]] | out[ins[1]]
+    return out
+
+
+def newick(g):
+    """Canonical newick on the lineages, sources written <admixed>.1 / .2; the two
+    sources are exchangeable, so the minimum over swapping them."""
+    cre = g.creator()
+    sources = [src for e in g.admixtures() for src in g.events[e][2]]
+
+    def lab(b, swap):
+        if b in sources:
+            return swap.get(b, b)
+        if b not in cre:
+            return b
+        return "(" + ",".join(sorted(lab(x, swap) for x in g.events[cre[b]][1])) + ")"
+    root = g.root()
+    if g.n_admix() and g.events[cre[root]][0] == "admix":
+        raise ValueError("an admixed root")
+    swaps = [{}] + ([{sources[0]: sources[1], sources[1]: sources[0]}] if len(sources) == 2 else [])
+    return min(lab(root, sw) for sw in swaps)
+
+
+def study_names(g):
+    """Sources <admixed>.1 / .2, merges n1, n2, ..., the root `root`."""
+    out = Graph(g.leaves)
+    name = {x: x for x in g.leaves}
+    k = 0
+    for e in g.listing():
+        kind, ins, outs = g.events[e]
+        if kind == "admix":
+            out.admix(name[ins[0]], f"{name[ins[0]]}.1", f"{name[ins[0]]}.2")
+            name[outs[0]], name[outs[1]] = f"{name[ins[0]]}.1", f"{name[ins[0]]}.2"
+        else:
+            k += 1
+            p = "root" if outs[0] == g.root() else f"n{k}"
+            out.merge(name[ins[0]], name[ins[1]], p)
+            name[outs[0]] = p
+    return out
+
+
+def backbone_graph():
+    """The generating graph with the b loop omitted: ((a,b.1),(b.2,c))."""
+    g = Graph(POPS)
+    g.admix("b", "b.1", "b.2"); g.merge("a", "b.1", "left"); g.merge("b.2", "c", "right")
+    g.merge("left", "right", "root")
+    return g
+
+
+def explicit_loop_graph():
+    g = Graph(POPS)
+    g.admix("b", "loop1", "loop2"); g.merge("loop1", "loop2", "anc_b")
+    g.admix("anc_b", "b.1", "b.2"); g.merge("a", "b.1", "left"); g.merge("b.2", "c", "right")
+    g.merge("left", "right", "root")
+    return g
 
 
 def candidates():
-    """21 omitted-loop shapes + explicit generating loop graph; 29 total orders."""
-    backbone = canonical((("a", "b.1"), ("b.2", "c")))
-    result = [dict(x, explicit_loop=False, correct=x["admixed"] == "b" and x["newick"] == backbone)
-              for x in ordered_candidates(POPS)]
-    for j, merge_order in enumerate((("left", "right"), ("right", "left")), 1):
-        d = _explicit_loop(merge_order)
-        result.append(dict(id=f"g22_o{j}", graph=22, newick="b-loop + ((a,b.1),(b.2,c))",
-                           admixed="b", n_orders=2, events=d.ordered_events, nodes=list(d.nodes),
-                           correct=True, explicit_loop=True))
+    """21 loop-omitting graphs + the explicit generating loop graph (22)."""
+    graphs = [study_names(g) for g in enumerate_space(SEARCH, POPS)[0].values()]
+    admixed = lambda g: g.events[g.admixtures()[0]][1][0] if g.n_admix() else None
+    trees = sorted((g for g in graphs if not g.n_admix()), key=newick)
+    admix = sorted((g for g in graphs if g.n_admix()), key=lambda g: (POPS.index(admixed(g)), newick(g)))
+    backbone = backbone_graph()
+    result = []
+    for i, g in enumerate(trees + admix, 1):
+        correct = g.key() == backbone.key()
+        g = backbone if correct else g
+        result.append(dict(id=f"g{i:02d}", graph=i, newick=newick(g), admixed=admixed(g), correct=correct,
+                           explicit_loop=False, record=g.record(), nodes=g.branches()))
+    g = explicit_loop_graph()
+    result.append(dict(id="g22", graph=22, newick="b-loop + ((a,b.1),(b.2,c))", admixed="b", correct=True,
+                       explicit_loop=True, record=g.record(), nodes=g.branches()))
     return result
 
 
-def clades(candidate):
-    return _clades(POPS, candidate["events"])
+def graph_of(candidate):
+    return Graph.from_record(candidate["record"])
 
 
 def branch_map(candidate):
@@ -229,7 +288,7 @@ def branch_map(candidate):
     what they contain.  Returns {} for wrong graphs (no comparable branch)."""
     if not candidate["correct"]:
         return {}
-    cl = clades(candidate)
+    cl = clades(graph_of(candidate))
     out = {}
     for node in candidate["nodes"]:
         members = cl[node]
@@ -255,24 +314,22 @@ def event_parameters(candidate, c):
     """
     if not candidate["correct"]:
         return []
-    cl = {name: {name} for name in POPS}
+    g = graph_of(candidate)
+    cl = clades(g)
     mapping = []
-    admixture_index = 0
-    for k, ev in enumerate(candidate["events"]):
-        if ev["type"] == "ADMIXTURE":
-            is_loop = ev["parents"] == ["loop1", "loop2"]
+    for k, e in enumerate(g.listing()):
+        kind, ins, outs = g.events[e]
+        if kind == "admix":
+            is_loop = tuple(outs) == ("loop1", "loop2")
             name = "loop_open" if is_loop else "b_split"
             mapping.append(dict(name=name, variable="cumulative_times", index=k,
                                 truth=c["times"][name], fold=False))
             mapping.append(dict(name="loop_major_fraction" if is_loop else "b_fraction",
-                                variable="admixture_fractions", index=admixture_index,
+                                variable="admixture_fractions", index=g.admixtures().index(e),
                                 truth=max(c["fractions"]["loop"], 1-c["fractions"]["loop"]) if is_loop else c["fractions"]["b"],
                                 fold=is_loop))
-            admixture_index += 1
-            for p in ev["parents"]: cl[p] = {p}
         else:
-            members = set.union(*(cl[p] for p in ev["children"]))
-            cl[ev["parent"]] = members
+            members = cl[outs[0]]
             name = ("loop_close" if members == {"loop1", "loop2"} else
                     "root" if {"a", "c"} <= members else "left" if "a" in members else "right")
             mapping.append(dict(name=name, variable="cumulative_times", index=k,
@@ -300,7 +357,7 @@ def hapibd(ts, c, folder, command):
 
 
 def snp_summaries(ts, c):
-    """TreeMix ratio-of-sums with ancestral-SNP ascertainment; per-sub-block sums."""
+    """Per-SNP scaled covariance sums (methods.snp) with ancestral-SNP ascertainment."""
     return snp.snp_summaries(ts, POPS, c["block_cm"], c["snp_se_block_cm"], c["recombination_rate"],
                              c["snp_min_maf"], c["times"]["root"] if c["snp_ancestral_only"] else None)
 
@@ -310,7 +367,7 @@ def aggregate(block_list, chosen, source, c):
 
 
 def stan_data(candidate, obs, c, variant="poisson_shared"):
-    return stan.stan_data(replay(candidate["events"]), obs, VARIANTS[variant],
+    return stan.stan_data(graph_of(candidate), obs, VARIANTS[variant],
                           edges=edges(c), n_haploid=n_haploid(c), T_max=c["T_max"])
 
 

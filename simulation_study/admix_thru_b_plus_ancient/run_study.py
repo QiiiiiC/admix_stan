@@ -28,7 +28,8 @@ from methods.utils import file_hashes, open_run as _open_run
 
 def manifest(c):
     files = [HERE / "study.py", HERE / "run_study.py", *sorted((ROOT / "methods").glob("*.py")),
-             ROOT / "methods" / "mrca_scan.cpp", *[spec.path for spec in MODEL_NAMES.values()]]
+             ROOT / "methods" / "mrca_scan.cpp", *[spec.path for spec in MODEL_NAMES.values()],
+             ROOT / "methods" / "stan" / "branch.stanfunctions"]
     return {"config": c, "code_sha256": file_hashes(files, ROOT), "candidates": candidates(),
             "selected_blocks": {str(p): {str(cm): selections(c, p, cm) for cm in c["genome_cm"]}
                                 for p in range(c["pools"])}}
@@ -69,7 +70,7 @@ def simulate(c, a):
                 continue
             cache = folder / f"block_{block:03d}.npz"
             values = dict(np.load(cache)) if cache.exists() else {}
-            if all(source + "_count" in values for source in a.sources):
+            if all(source + "_count" in values for source in a.sources) and snp.is_current(values):
                 continue
             seed = sim.block_seed(c["seed"], pool, block)
             tree_file = folder / f"block_{block:03d}.trees"

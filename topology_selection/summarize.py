@@ -20,8 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-import graphs as gr
-from methods.demography import DemographicTopology
+from methods.graph import Graph
 
 INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
 STYLE = {  # method -> (colour, line style, marker): identity never by colour alone
@@ -40,12 +39,12 @@ plt.rcParams.update({"font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor":
 
 
 def named_graphs():
-    t = DemographicTopology(list("abcd"))
-    t.add_admixture_event("b", "b1", "b2"); t.add_merge_event("a", "b1", "ab"); t.add_merge_event("b2", "c", "cb")
-    t.add_merge_event("cb", "d", "cbd"); t.add_merge_event("ab", "cbd", "root")
-    n = DemographicTopology(list("abcd"))
-    n.add_merge_event("a", "b", "ab"); n.add_merge_event("c", "d", "cd"); n.add_merge_event("ab", "cd", "root")
-    return {gr.from_topology(t).key(): "T_true", gr.from_topology(n).key(): "T_null"}
+    t = Graph(list("abcd"))
+    t.admix("b", "b1", "b2"); t.merge("a", "b1", "ab"); t.merge("b2", "c", "cb")
+    t.merge("cb", "d", "cbd"); t.merge("ab", "cbd", "root")
+    n = Graph(list("abcd"))
+    n.merge("a", "b", "ab"); n.merge("c", "d", "cd"); n.merge("ab", "cd", "root")
+    return {t.key(): "T_true", n.key(): "T_null"}
 
 
 def segments(g, start, node):
@@ -197,9 +196,11 @@ def gallery_ids(datasets, seen, scores, nbrs_score_optima, labels):
 
 
 def curves(runs, best, post, grid):
-    """Per run: has the best graph been scored by fit n; posterior mass of the scored set."""
-    found = np.array([[best in r[:n] for n in grid] for r in runs], float)
-    mass = np.array([[sum(post[k] for k in set(r[:n])) for n in grid] for r in runs])
+    """Per run: is the best graph's score known after n fits; posterior mass of the graphs
+    whose scores are known after n fits."""
+    found = np.array([[best in r["scored"] and r["known"][r["scored"].index(best)] <= n for n in grid]
+                      for r in runs], float)
+    mass = np.array([[sum(post[k] for k, m in zip(r["scored"], r["known"]) if m <= n) for n in grid] for r in runs])
     return found.mean(0), np.median(mass, 0)
 
 
@@ -216,7 +217,9 @@ def build(out, datasets, name, seen, prior, load_scores, nbrs=None):
              "per-branch model, Pathfinder 3 starts x 1 path; score = best-path ELBO.  Prior: uniform over the number of "
              "admixtures, then uniform within it.  Posterior = softmax(score + log prior) over the whole space.", "",
              "Searches are replayed on the cached scores; **fits** = distinct graphs a search scored (each would be one "
-             "Pathfinder fit in a live run).  Walks start from a random tree; greedy and stepwise start from each of the "
+             "Pathfinder fit in a live run).  A graph counts as found once its score is known: a walk fits one graph "
+             "per proposal; greedy and stepwise fit a whole neighbourhood per step, so a graph is known only at the "
+             "end of its step.  Walks start from a random tree; greedy and stepwise start from each of the "
              "15 trees.", ""]
     fig, axes = plt.subplots(2, len(datasets), figsize=(4.2 * len(datasets), 7), squeeze=False)
     grid = np.arange(1, len(seen) + 1)
@@ -247,11 +250,11 @@ def build(out, datasets, name, seen, prior, load_scores, nbrs=None):
                   "posterior mass scored at the end (median) | selected graph (share of runs) |",
                   "|---|---:|---:|---:|---:|---:|---|"]
         for method, rs in runs.items():
-            hit = [r.index(best) + 1 for r in rs if best in r]
+            hit = [r["known"][r["scored"].index(best)] for r in rs if best in r["scored"]]
             q = f"{np.median(hit):.0f}, {np.percentile(hit, 90):.0f}" if hit else "–"
-            mass = [sum(post[k] for k in set(r)) for r in rs]
-            picked = Counter(ids.get(max(r, key=score.get), "other") for r in rs)
-            lines.append(f"| {method} | {len(rs)} | {len(hit) / len(rs):.0%} | {q} | {np.median([len(r) for r in rs]):.0f} | "
+            mass = [sum(post[k] for k in set(r["scored"])) for r in rs]
+            picked = Counter(ids.get(max(r["scored"], key=score.get), "other") for r in rs)
+            lines.append(f"| {method} | {len(rs)} | {len(hit) / len(rs):.0%} | {q} | {np.median([len(r['scored']) for r in rs]):.0f} | "
                          f"{np.median(mass):.3f} | " + ", ".join(f"{g} {n / len(rs):.0%}" for g, n in picked.most_common()) + " |")
             found, mass_c = curves(rs, best, post, grid)
             colour, ls, mk = STYLE[method]
@@ -263,7 +266,7 @@ def build(out, datasets, name, seen, prior, load_scores, nbrs=None):
         axes[0, col].set_ylabel("runs that found the best graph")
         axes[1, col].set_ylabel("posterior mass scored (median)")
         for ax in axes[:, col]:
-            ax.set_xscale("log"); ax.set_xlabel(f"fits (distinct graphs scored; space = {len(seen)})")
+            ax.set_xlim(0, 90); ax.set_xlabel(f"fits (distinct graphs scored; space = {len(seen)})")
             ax.set_ylim(-0.03, 1.03)
     handles, names = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, names, frameon=False, fontsize=9, loc="lower center", ncol=4)

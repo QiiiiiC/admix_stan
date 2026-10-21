@@ -25,23 +25,22 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(list(admix["c"].ancestral), ["cP1", "cP2"])
 
     def test_candidates(self):
-        true = s.true_topology(self.c)
-        self.assertEqual(self.cands["T_true"]["events"], true.ordered_events)
-        shape = {k: (len(x["events"]), x["n_admixture"]) for k, x in self.cands.items()}
+        true = s.true_history(self.c)
+        self.assertEqual(s.graph_of(self.cands["T_true"]).key(), true.graph.key())
+        shape = {k: (len(s.graph_of(x).events), x["n_admixture"]) for k, x in self.cands.items()}
         self.assertEqual(shape, {"T_true": (7, 2), "T_alt1": (5, 1), "T_alt2": (5, 1)})
-        for x in self.cands.values():
-            s.replay(x["events"]).is_valid()
+        self.assertEqual(len({s.graph_of(x).key() for x in self.cands.values()}), 3)
 
     def test_semantic_parameters(self):
         c = self.c
         m = {k: {p["name"]: p for p in s.event_parameters(x, c)} for k, x in self.cands.items()}
-        truth = s.true_topology(c)
+        truth = s.true_history(c)
         self.assertEqual([m["T_true"][n]["truth"] for n in ("loop_split", "loop_donor_merge", "loop_close",
                                                            "ancient_admix", "left", "right", "root")],
-                         truth.event_times())
+                         truth.event_heights())
         self.assertEqual((m["T_true"]["loop_fraction"]["index"], m["T_true"]["ancient_fraction"]["index"]), (0, 1))
         self.assertEqual([m["T_true"][n]["truth"] for n in ("loop_fraction", "ancient_fraction")],
-                         truth.admixture_fractions())
+                         truth.fraction_list())
         self.assertEqual(set(m["T_alt1"]), {"loop_close", "ancient_admix", "ancient_fraction", "left", "right", "root"})
         self.assertEqual(m["T_alt1"]["ancient_fraction"]["index"], 0)
         self.assertEqual(m["T_alt1"]["ancient_admix"]["index"], 1)
@@ -70,11 +69,12 @@ class DesignTests(unittest.TestCase):
     def test_stan_data_and_summaries(self):
         c = self.c; L = 4; nb = len(s.edges(c)) - 1
         obs = dict(ibd_hat=np.full((nb, L, L), 1e-4), ibd_se=np.full((nb, L, L), 1e-5),
-                   ibd_count=np.ones((nb, L, L), int), w_hat=np.eye(L) * .01, w_se=np.ones((L, L)) * .01, cm=100.0)
+                   ibd_count=np.ones((nb, L, L), int), w_hat=np.eye(L) * .01, w_se=np.ones((L, L)) * .01,
+                   w_cov=np.eye(L * (L - 1) // 2) * 1e-4, w_blocks=20, cm=100.0)
         for x in self.cands.values():
             for model in s.MODEL_NAMES:
                 data = s.stan_data(x, obs, c, model)
-                self.assertEqual(data["n_events"], len(x["events"]))
+                self.assertEqual(data["n_events"], len(s.graph_of(x).events))
                 self.assertNotIn("ibd_se", data)   # Poisson IBD: no standard error enters
                 self.assertEqual(("ibd_count" in data, "w_hat" in data),
                                  (model != "snp", model != "ibd"))

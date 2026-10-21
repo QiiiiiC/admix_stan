@@ -1,0 +1,6 @@
+# Only runs/figures/ is tracked (plus this file, which holds the rule).
+/*
+!/.gitignore
+!/runs/
+/runs/*
+!/runs/figures/

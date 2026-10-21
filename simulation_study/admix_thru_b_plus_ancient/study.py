@@ -11,8 +11,8 @@ Generating history (backwards in time, haploid Ne 10,000 on every branch):
   900  d and cP2 merge (-> right)
   1000 left and right merge (-> root)
 
-Candidates, fitted with IBD-only, SNP-only and mixed Nfixed models (Poisson IBD
-likelihood on segment counts):
+Candidates (each a topology), fitted with the per-branch IBD-only, SNP-only and mixed
+Nfixed models (Poisson IBD likelihood on segment counts):
 
   T_true  the generating graph
   T_alt1  no recent loop (a and b merge directly); ancient admixture kept
@@ -44,7 +44,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from methods import blocks, ibd, snp
 from methods import stan_data as stan
-from methods.demography import DemographicTopology, replay as _replay
+from methods.graph import Graph, History
 from methods.diagnostics import residual_tilt  # noqa: F401  (re-exported)
 from methods.models import MODELS
 from methods.simulate import to_msprime
@@ -102,58 +102,59 @@ def pair_counts(c):
 # Graphs
 # ---------------------------------------------------------------------------
 def build(name):
-    """Topology only (no parameters); the event order is the generating order."""
-    d = DemographicTopology(POPS)
+    """Topology only (no parameters), written in the generating order."""
+    g = Graph(POPS)
     if name in ("T_true", "T_alt2"):
-        d.add_admixture_event("a", "aP1", "aP2")
-        d.add_merge_event("aP2", "b", "bP")
-        d.add_merge_event("bP", "aP1", "ab")
+        g.admix("a", "aP1", "aP2")
+        g.merge("aP2", "b", "bP")
+        g.merge("bP", "aP1", "ab")
     else:
-        d.add_merge_event("a", "b", "ab")
+        g.merge("a", "b", "ab")
     if name in ("T_true", "T_alt1"):
-        d.add_admixture_event("c", "cP1", "cP2")
-        d.add_merge_event("ab", "cP1", "left")
-        d.add_merge_event("d", "cP2", "right")
-        d.add_merge_event("left", "right", "root")
+        g.admix("c", "cP1", "cP2")
+        g.merge("ab", "cP1", "left")
+        g.merge("d", "cP2", "right")
+        g.merge("left", "right", "root")
     elif name == "T_alt2":
-        d.add_merge_event("ab", "d", "abd")
-        d.add_merge_event("abd", "c", "root")
+        g.merge("ab", "d", "abd")
+        g.merge("abd", "c", "root")
     else:
         raise ValueError(name)
-    return d
+    return g
 
 
-def true_topology(c):
-    """The generating graph with every time, fraction and size set."""
-    d = build("T_true")
+def event_node(g, e):
+    """The branch an event is named by in this study: a merge's parent, an admixture's child."""
+    kind, ins, outs = g.events[e]
+    return outs[0] if kind == "merge" else ins[0]
+
+
+def true_history(c):
+    """The generating graph with every time, fraction and size set (haploid sizes,
+    rounded to whole diploid individuals as the simulated blocks were)."""
+    g = build("T_true")
     t = c["times"]; f = c["fractions"]
-    d.set_uniform_ne(int(c["haploid_ne"]))
-    d.set_admixture_parameters("a", t["loop_split"], f["loop"], "aP1")
-    d.set_merge_time("bP", t["loop_donor_merge"])
-    d.set_merge_time("ab", t["loop_close"])
-    d.set_admixture_parameters("c", t["ancient_admix"], f["ancient"], "cP1")
-    d.set_merge_time("left", t["left"])
-    d.set_merge_time("right", t["right"])
-    d.set_merge_time("root", t["root"])
-    d.finalize_root()
-    d.is_valid()
-    return d
+    heights = {"a_admix": t["loop_split"], "bP": t["loop_donor_merge"], "ab": t["loop_close"],
+               "c_admix": t["ancient_admix"], "left": t["left"], "right": t["right"], "root": t["root"]}
+    size = float(2 * (int(c["haploid_ne"]) // 2))
+    return History(g, heights={e: float(v) for e, v in heights.items()}, sizes={b: size for b in g.branches()},
+                   fractions={"a_admix": f["loop"], "c_admix": f["ancient"]})
 
 
 def msprime_demography(c):
-    return to_msprime(true_topology(c))
+    return to_msprime(true_history(c))
 
 
 def candidates():
     out = []
     for name in CANDIDATES:
-        d = build(name)
-        out.append(dict(id=name, events=d.ordered_events, nodes=list(d.nodes), n_admixture=d.n_admix))
+        g = build(name)
+        out.append(dict(id=name, graph=g.record(), nodes=g.branches(), n_admixture=g.n_admix()))
     return out
 
 
-def replay(events):
-    return _replay(POPS, events)
+def graph_of(candidate):
+    return Graph.from_record(candidate["graph"])
 
 
 # Which event of each candidate stands for which true parameter.  Only events
@@ -173,19 +174,17 @@ def event_parameters(candidate, c):
     """[{name, variable, index, truth}] for every mapped time and fraction.
     Fractions are to the FIRST listed source (aP1, cP1), as in the Stan models."""
     names = SEMANTICS[candidate["id"]]
+    g = graph_of(candidate)
     out = []
-    admixture_index = 0
-    for k, ev in enumerate(candidate["events"]):
-        node = ev["parent"] if ev["type"] == "MERGE" else ev["child"]
+    for k, e in enumerate(g.listing()):
+        node = event_node(g, e)
         if node in names:
             out.append(dict(name=names[node], variable="cumulative_times", index=k,
                             truth=c["times"][names[node]]))
-        if ev["type"] == "ADMIXTURE":
-            if node in names:
-                label, key = FRACTIONS[node]
-                out.append(dict(name=label, variable="admixture_fractions", index=admixture_index,
-                                truth=c["fractions"][key]))
-            admixture_index += 1
+        if e in g.admixtures() and node in names:
+            label, key = FRACTIONS[node]
+            out.append(dict(name=label, variable="admixture_fractions", index=g.admixtures().index(e),
+                            truth=c["fractions"][key]))
     return out
 
 
@@ -235,5 +234,5 @@ def aggregate(block_list, chosen, source, c):
 
 
 def stan_data(candidate, obs, c, model):
-    return stan.stan_data(replay(candidate["events"]), obs, MODEL_NAMES[model],
+    return stan.stan_data(graph_of(candidate), obs, MODEL_NAMES[model],
                           edges=edges(c), n_haploid=n_haploid(c), T_max=c["T_max"])

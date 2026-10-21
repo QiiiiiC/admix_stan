@@ -70,11 +70,12 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(len(c["bin_edges_cm"]) - 1, 22)
         nb, L = 22, 4
         obs = dict(ibd_hat=np.zeros((nb, L, L)), ibd_se=np.ones((nb, L, L)), ibd_count=np.ones((nb, L, L), int),
-                   w_hat=np.eye(L) * .01, w_se=np.ones((L, L)) * .01, cm=100.0)
+                   w_hat=np.eye(L) * .01, w_se=np.ones((L, L)) * .01,
+                   w_cov=np.eye(L * (L - 1) // 2) * 1e-4, w_blocks=20, cm=100.0)
         for model in s.MODEL_NAMES:
             for graph, build in s.GRAPHS.items():
                 data = s.stan_data(graph, obs, c, model)
-                self.assertEqual(data["n_events"], len(build().ordered_events))
+                self.assertEqual(data["n_events"], len(build().events))
                 self.assertEqual(data["n_bins"], nb)
                 self.assertEqual("w_hat" in data, model == "mixed")
 

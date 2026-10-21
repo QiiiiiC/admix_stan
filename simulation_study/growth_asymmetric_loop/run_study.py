@@ -28,9 +28,10 @@ from methods.utils import file_hashes, open_run as _open_run
 
 def manifest(c):
     files = [HERE / "study.py", HERE / "run_study.py", *sorted((ROOT / "methods").glob("*.py")),
-             ROOT / "methods" / "mrca_scan.cpp", *[spec.path for spec in VARIANTS.values()]]
+             ROOT / "methods" / "mrca_scan.cpp", *[spec.path for spec in VARIANTS.values()],
+             ROOT / "methods" / "stan" / "branch.stanfunctions"]
     return {"config": c, "code_sha256": file_hashes(files, ROOT),
-            "candidate_orders": candidates(),
+            "candidates": candidates(),
             "selected_blocks": {str(p): selections(c, p) for p in range(c["pools"])}}
 
 
@@ -70,7 +71,7 @@ def simulate(c, a):
                     continue
                 cache = folder / f"block_{block:03d}.npz"
                 values = dict(np.load(cache)) if cache.exists() else {}
-                if all(source+"_count" in values for source in a.sources):
+                if all(source+"_count" in values for source in a.sources) and snp.is_current(values):
                     continue
                 seed = sim.block_seed(c["seed"], SCENARIOS.index(scenario), pool, block)
                 tree_file = folder / f"block_{block:03d}.trees"
@@ -105,8 +106,7 @@ def truth_for(candidate, c):
     mapping = event_parameters(candidate, c)
     if not mapping:
         return None
-    times = [x["truth"] for x in mapping if x["variable"] == "cumulative_times"]
-    return dict(times=times, correct_order=bool(np.all(np.diff(times) > 0)))
+    return dict(times=[x["truth"] for x in mapping if x["variable"] == "cumulative_times"])
 
 
 def summaries(sv, weights, obs, candidate, c, scenario):
@@ -135,7 +135,7 @@ def summaries(sv, weights, obs, candidate, c, scenario):
 def fit_stage(c, a, calibration=False):
     chosen = candidates()
     if calibration:
-        chosen = [x for x in chosen if x["correct"] and truth_for(x, c)["correct_order"]]
+        chosen = [x for x in chosen if x["correct"]]
     if a.only_graphs:
         chosen = [x for x in chosen if x["graph"] in a.only_graphs]
     chosen = [x for i, x in enumerate(chosen) if parallel.in_slice(i, a.candidate_slice)]
@@ -205,9 +205,9 @@ def main():
     c = load_config(a.config)
     m = open_run(c, a.out)
     if a.stage == "plan":
-        xs = m["candidate_orders"]
+        xs = m["candidates"]
         nfits = len(xs)*len(a.variants)*len(a.sources)*len(a.scenarios)*c["pools"]*c["replicates"]
-        print(f"{len(set(x['graph'] for x in xs))} graph shapes, {len(xs)} valid event orders")
+        print(f"{len(xs)} candidate graphs (each fitted once: the models take the topology, not an event order)")
         print(f"{c['blocks']} x {c['block_cm']} cM per pool; {c['genome_cm']} cM per subsample; no held-out blocks")
         print(f"{c['replicates']} overlapping subsamples/pool; {nfits} candidate fits (each with {len(c['fit_seeds'])} Pathfinder starts)")
         print(f"Correct backbone: {[x['id'] for x in xs if x['correct']]}")

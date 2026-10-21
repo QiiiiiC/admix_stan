@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from .ibd import pair_counts
-from .snp import snp_covariance
+from .snp import is_current, snp_covariance
 
 
 def selections(seed, pool, n_blocks, n_chosen, replicates, *key):
@@ -35,6 +35,9 @@ def load_blocks(folder, n_blocks, sources):
             block = dict(z)
         if any(s + "_count" not in block for s in sources):
             raise ValueError(f"Missing IBD source in {path}; finish simulate first")
+        if not is_current(block):
+            raise ValueError(f"SNP summaries in {path} predate the current definition of W (methods.snp); "
+                             "rerun simulate to recompute them")
         blocks.append(block)
     return blocks
 
@@ -46,6 +49,8 @@ def aggregate(blocks, chosen, source, block_cm, n_haploid):
     ibd_hat    IBD fraction: summed length / (genome cM * pair exposure)
     ibd_se     SE of ibd_hat across the chosen blocks (normal-likelihood models)
     w_hat/w_se SNP covariance and its sub-block jackknife SE
+    w_cov      jackknife covariance of the entries i < j of w_hat (snp.off_diagonal)
+    w_blocks   number of jackknife sub-blocks behind w_cov (the Student-t's sample size)
     cm         genome length of the subsample
     """
     exposure = pair_counts(n_haploid)
@@ -55,6 +60,6 @@ def aggregate(blocks, chosen, source, block_cm, n_haploid):
     fraction = lengths.sum(axis=0) / (cm * exposure)
     per_block = lengths / (block_cm * exposure)
     se = np.maximum(per_block.std(axis=0, ddof=1) / np.sqrt(len(chosen)), 1e-8)
-    w, ws = snp_covariance([blocks[i]["snp_numer"] for i in chosen],
-                           [blocks[i]["snp_denom"] for i in chosen], n_haploid)
-    return dict(ibd_count=count, ibd_hat=fraction, ibd_se=se, w_hat=w, w_se=ws, cm=cm)
+    denom = np.concatenate([np.ravel(blocks[i]["snp_denom"]) for i in chosen])
+    w, ws, wc = snp_covariance([blocks[i]["snp_numer"] for i in chosen], denom, n_haploid)
+    return dict(ibd_count=count, ibd_hat=fraction, ibd_se=se, w_hat=w, w_se=ws, w_cov=wc, w_blocks=len(denom), cm=cm)

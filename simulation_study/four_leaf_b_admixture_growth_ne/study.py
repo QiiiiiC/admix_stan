@@ -17,7 +17,7 @@ Branch sizes come from the config, either as a rule or as a table (`branch_ne`):
   "haploid_ne" an explicit haploid Ne per branch (the four_leaf_b_admixture_varying_ne
                design, rerun through this pipeline from its saved tree sequences).
 
-Candidates (a graph is an event order): T_true, and T_null = ((a,b),(c,d)) with b
+Candidates (each a topology, fitted with the per-branch models): T_true, and T_null = ((a,b),(c,d)) with b
 wholly on its major source side.  Models, both Nsmooth with the Poisson IBD likelihood:
 `mixed` (IBD + SNP) and `ibd` (IBD only).  IBD sources (config `sources`): `true`
 (segments read off the simulated genealogies) and `hapibd` (hap-IBD called on the
@@ -42,7 +42,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from methods import blocks, ibd, snp
 from methods import stan_data as stan
-from methods.demography import DemographicTopology, replay as _replay
+from methods.graph import Graph, History
 from methods.models import MODELS
 from methods.simulate import to_msprime
 from methods.utils import quiet, save_json, digest  # noqa: F401  (re-exported for the runner)
@@ -119,51 +119,46 @@ def branch_ne(c):
 
 
 def build():
-    d = DemographicTopology(POPS)
-    d.add_admixture_event("b", "b1", "b2")
-    d.add_merge_event("a", "b1", "ab")
-    d.add_merge_event("b2", "c", "cb")
-    d.add_merge_event("cb", "d", "cbd")
-    d.add_merge_event("ab", "cbd", "root")
-    return d
+    g = Graph(POPS)
+    g.admix("b", "b1", "b2")                 # event "b_admix"
+    g.merge("a", "b1", "ab")
+    g.merge("b2", "c", "cb")
+    g.merge("cb", "d", "cbd")
+    g.merge("ab", "cbd", "root")
+    return g
 
 
 def build_null():
-    """No admixture: b wholly on its major (70%) source side, ((a,b),(c,d)), events in
-    the true time order (ab 60, cd 200, root 400)."""
-    d = DemographicTopology(POPS)
-    d.add_merge_event("a", "b", "ab")
-    d.add_merge_event("c", "d", "cd")
-    d.add_merge_event("ab", "cd", "root")
-    return d
+    """No admixture: b wholly on its major (70%) source side, ((a,b),(c,d))."""
+    g = Graph(POPS)
+    g.merge("a", "b", "ab")
+    g.merge("c", "d", "cd")
+    g.merge("ab", "cd", "root")
+    return g
 
 
 GRAPHS = {"T_true": build, "T_null": build_null}
 
 
-def true_topology(c):
-    d = build()
+def true_history(c):
+    """The generating history.  Sizes are rounded to an even haploid number (whole
+    diploid individuals in msprime), as the simulated blocks were."""
     t = c["times"]
-    for node, ne in branch_ne(c).items():
-        d.set_node_ne(node, round(ne) // 2)          # the DSL stores diploid sizes
-    d.set_admixture_parameters("b", t["b_admix"], c["fraction_b1"], "b1")
-    for node in ("ab", "cb", "cbd", "root"):
-        d.set_merge_time(node, t[node])
-    d.finalize_root()
-    d.is_valid()
-    return d
+    sizes = {node: float(2 * (round(ne) // 2)) for node, ne in branch_ne(c).items()}
+    return History(build(), heights={e: float(t[e]) for e in EVENTS}, sizes=sizes,
+                   fractions={"b_admix": c["fraction_b1"]})
 
 
 def msprime_demography(c):
-    return to_msprime(true_topology(c))
+    return to_msprime(true_history(c))
 
 
 def parameters(c):
     """All 16 true parameters in Stan's indexing (T_true)."""
-    truth = true_topology(c)
+    truth = true_history(c)
     out = [dict(name=f"t_{e}", variable="cumulative_times", index=k, truth=c["times"][e]) for k, e in enumerate(EVENTS)]
     out.append(dict(name="f_b1", variable="admixture_fractions", index=0, truth=c["fraction_b1"]))
-    out += [dict(name=f"Ne_{n}", variable="Ne", index=k, truth=2 * truth.nodes[n].ne) for k, n in enumerate(NODES)]
+    out += [dict(name=f"Ne_{n}", variable="Ne", index=k, truth=truth.sizes[n]) for k, n in enumerate(NODES)]
     return out
 
 
@@ -208,6 +203,3 @@ def stan_data(graph, obs, c, model):
     return stan.stan_data(GRAPHS[graph](), obs, MODEL_NAMES[model], edges=edges(c), n_haploid=n_haploid(c),
                           T_max=c["T_max"])
 
-
-def replay(events):
-    return _replay(POPS, events)

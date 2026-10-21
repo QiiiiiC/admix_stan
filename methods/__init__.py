@@ -2,14 +2,14 @@
 
 Modules, in pipeline order:
 
-  demography    DemographicTopology DSL; replay / valid event orders / clades
-  topologies    exhaustive three-leaf search (21 graphs, every event order)
-  graph_search  general n-leaf, k-admixture enumeration (networkx)
-  simulate      DSL -> msprime (with per-branch exponential growth); one block
+  graph         Graph (a topology: events with a partial order) and History
+                (a graph with true heights, sizes, fractions)
+  graph_search  the moves between graphs, constrained spaces, enumeration
+  simulate      History -> msprime (with per-branch exponential growth); one block
   ibd           true IBD (MRCA spans, C++) and hap-IBD calls, binned by length
-  snp           per-block SNP covariance sums; ratio-of-sums W with jackknife SE
+  snp           per-block SNP covariance sums; per-SNP scaled W with jackknife SE
   blocks        block subsampling and aggregation into observed data
-  stan_data     Stan data for IBD-only / SNP-only / mixed, Nfixed / Nsmooth
+  stan_data     Stan data (topology block + observations) for the per-branch models
   models        Stan model registry; normalised copies for evidence comparison
   fitting       multi-start Pathfinder + importance sampling; NUTS
   diagnostics   fit summaries, residuals, residual tilt, true-size references

@@ -1,4 +1,4 @@
-"""SNP allele-frequency covariance (TreeMix-style), with a block jackknife SE.
+"""SNP allele-frequency covariance (TreeMix-style), with a block jackknife covariance.
 
 Per genome block we keep additive sums over SNP sub-blocks, so any subsample of
 blocks can be aggregated without touching genotypes again:
@@ -9,8 +9,14 @@ blocks can be aggregated without touching genotypes again:
 Each SNP is scaled by its own heterozygosity fbar (1 - fbar), so W = sum numer /
 sum denom is the average of the per-SNP scaled products (as TreeMix -scale),
 minus the finite-sample correction C diag(1/n_i) C, where C is the L x L
-centering matrix.  The SE is a delete-one-sub-block jackknife over every
+centering matrix.  Its uncertainty is a delete-one-sub-block jackknife over every
 sub-block of the chosen blocks.
+
+W is double-centred (every row sums to zero), so its diagonal is minus the sum of
+the row's off-diagonal entries: the L(L-1)/2 entries i < j (`off_diagonal`) carry
+all of it.  The SNP likelihood is a multivariate t on those entries built from their full
+jackknife covariance and the number of jackknife blocks (blocks.aggregate's w_blocks); the
+per-entry SE is kept for residual plots.
 
 Caches written before this scaling (ratio of sums, denom = sum fbar (1 - fbar))
 lack the key "snp_scaling"; is_current() tells them apart so they are recomputed.
@@ -60,8 +66,19 @@ def snp_summaries(ts, pops, block_cm, sub_block_cm, recombination_rate, min_maf=
     return dict(snp_numer=numer, snp_denom=denom, snp_sites=sites, snp_scaling=np.asarray(SCALING))
 
 
+def off_diagonal(m):
+    """Entries i < j of the trailing L x L axes, row by row (Stan's order)."""
+    m = np.asarray(m)
+    i, j = np.triu_indices(m.shape[-1], 1)
+    return m[..., i, j]
+
+
 def snp_covariance(numer, denom, n_haploid):
-    """(W, SE) from stacked sub-block sums.  n_haploid: haploid sample size per population."""
+    """(W, SE, covariance of off_diagonal(W)) from stacked sub-block sums.
+
+    n_haploid: haploid sample size per population.  The covariance needs more
+    sub-blocks than off-diagonal entries to be invertible.
+    """
     n_haploid = np.asarray(n_haploid, float)
     L = len(n_haploid)
     numer = np.asarray(numer).reshape(-1, L, L)
@@ -72,5 +89,10 @@ def snp_covariance(numer, denom, n_haploid):
     correction = center @ np.diag(1 / n_haploid) @ center
     w = numer.sum(axis=0) / denom.sum() - correction
     leave = (numer.sum(axis=0) - numer) / (denom.sum() - denom)[:, None, None] - correction
-    se = np.sqrt((len(denom) - 1) / len(denom) * np.sum((leave - leave.mean(axis=0))**2, axis=0))
-    return w, np.maximum(se, 1e-8)
+    g = len(denom)
+    se = np.sqrt((g - 1) / g * np.sum((leave - leave.mean(axis=0))**2, axis=0))
+    if g <= L * (L - 1) // 2:
+        raise ValueError(f"{g} SNP sub-blocks cannot estimate the covariance of {L * (L - 1) // 2} entries")
+    dev = off_diagonal(leave) - off_diagonal(leave).mean(axis=0)
+    cov = (g - 1) / g * dev.T @ dev
+    return w, np.maximum(se, 1e-8), (cov + cov.T) / 2

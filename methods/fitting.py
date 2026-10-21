@@ -13,6 +13,12 @@ In practice Pareto k > 1 is common on these models (the weights then have
 infinite mean and logz is one draw's weight), so studies rank by ELBO and
 report logz/ESS/k honestly.  Evidence is only comparable across graphs when the
 model is normalised (`models.normalized_model`).
+
+Posterior summaries use the draws with equal weights unless the pooled Pareto
+k <= maximum_k: with k > 0.7 the importance weights collapse onto a handful of
+draws and the intervals become far too narrow.  L-BFGS keeps HISTORY_SIZE steps
+(Stan's default, 5, is too short to represent these ~20-dimensional posteriors).
+Both choices are calibrated in posterior_calibration/.
 """
 from __future__ import annotations
 
@@ -24,9 +30,10 @@ import numpy as np
 from scipy.special import logsumexp
 
 KEEP = ("cumulative_times", "admixture_fractions", "times", "effective_N", "Ne", "Ne_ibd", "Ne_snp",
-        "ibd_fraction", "ibd_number", "W_centered", "lp_ibd", "lp_snp", "chi2_ibd", "chi2_snp")
+        "ibd_number", "W_centered", "lp_ibd", "lp_snp", "chi2_ibd", "chi2_snp")
 KEEP_PREFIX = ("mu_log", "sigma_log", "tau", "Ne_raw")
-PREDICTIONS = ("ibd_fraction", "ibd_number", "W_centered")
+PREDICTIONS = ("ibd_number", "W_centered")
+HISTORY_SIZE = 30
 
 
 def initial(data, spec, seed, ne_level=15000.0):
@@ -74,14 +81,16 @@ def _kept(name):
 
 
 def pathfinder(model, data, inits, seeds, folder, paths=4, draws=1000,
-               minimum_ess=100.0, maximum_k=0.7, keep_csv=False):
+               minimum_ess=100.0, maximum_k=0.7, keep_csv=False, history_size=HISTORY_SIZE, weighting="auto"):
     """Multi-start Pathfinder with pooled importance weights.
 
     inits(seed) -> init dict.  Returns (result, draws, weights): `result` is
-    JSON-ready (per-start and pooled elbo/logz/ess/k, `reliable`); `draws` holds
-    the retained Stan variables stacked over starts; `weights` are normalised
-    importance weights over those draws.  A start that fails is recorded with its
-    error; the fit fails only if every start does.
+    JSON-ready (per-start and pooled elbo/logz/ess/k, `reliable`, `weighting`);
+    `draws` holds the retained Stan variables stacked over starts; `weights` are
+    the normalised posterior weights over those draws.  weighting: "auto" uses the
+    importance weights only when the pooled Pareto k <= maximum_k and equal weights
+    otherwise; "importance" or "equal" force one.  A start that fails is recorded
+    with its error; the fit fails only if every start does.
     """
     import arviz as az
     retained = defaultdict(list); logs = []; runs = []; total = 0
@@ -91,7 +100,8 @@ def pathfinder(model, data, inits, seeds, folder, paths=4, draws=1000,
         try:
             fit = model.pathfinder(data=data, inits=inits(seed), seed=seed, num_paths=paths, draws=draws,
                                    num_single_draws=draws, psis_resample=False, calculate_lp=True,
-                                   output_dir=str(folder / f"seed_{seed}"), sig_figs=12, show_console=False)
+                                   history_size=history_size, output_dir=str(folder / f"seed_{seed}"),
+                                   sig_figs=12, show_console=False)
             names = list(fit.column_names)
             arr = np.asarray(fit.draws()).reshape(-1, len(names))
             lw = arr[:, names.index("lp__")] - arr[:, names.index("lp_approx__")]
@@ -121,18 +131,23 @@ def pathfinder(model, data, inits, seeds, folder, paths=4, draws=1000,
         return dict(result, status="failed", reliable=False), {}, None
     lw = np.concatenate(logs)
     np.savez_compressed(folder / "importance_weights.npz", **{f"start_{i}": v for i, v in enumerate(logs)})
-    weights = np.exp(lw - logsumexp(lw))
+    importance = np.exp(lw - logsumexp(lw))
     _, k = az.psislw(lw)
-    ess = float(1 / np.sum(weights**2))
+    ess = float(1 / np.sum(importance**2))
+    if weighting not in ("auto", "importance", "equal"):
+        raise ValueError(f"weighting must be auto, importance or equal, not {weighting!r}")
+    used = weighting if weighting != "auto" else (
+        "importance" if np.isfinite(k) and float(k) <= maximum_k else "equal")
+    weights = importance if used == "importance" else np.full(len(lw), 1 / len(lw))
     reliable = (len(logs) == len(seeds) and ess >= minimum_ess and np.isfinite(k)
                 and float(k) <= maximum_k and all(r.get("discarded", 1) == 0 for r in runs))
-    result.update(status="ok", reliable=bool(reliable), ess=ess,
+    result.update(status="ok", reliable=bool(reliable), ess=ess, weighting=used, history_size=history_size,
                   pareto_k=float(k) if np.isfinite(k) else None,
                   logz=float(logsumexp(lw) - np.log(total)), elbo=float(lw.mean()),
                   elbo_max=max(e for r in runs for e in r.get("path_elbos", []) if e is not None),
                   elbo_finite_draws_only=any(r.get("discarded", 0) for r in runs))
     sv = {name: np.concatenate(values) for name, values in retained.items()}
-    np.savez_compressed(folder / "posterior_draws.npz", log_weight=lw, weight=weights,
+    np.savez_compressed(folder / "posterior_draws.npz", log_weight=lw, weight=weights, importance_weight=importance,
                         **{k: v for k, v in sv.items() if k not in PREDICTIONS})
     if not keep_csv:
         for path in folder.glob("seed_*/*.csv"):

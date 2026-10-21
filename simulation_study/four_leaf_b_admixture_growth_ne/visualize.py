@@ -447,15 +447,16 @@ def true_graph_figure(c, dest):
     d = build(); ne = branch_ne(c)
     level = {"b": 1, "ab": 2, "cb": 3, "cbd": 4, "root": 5}
     x = {"a": 0.4, "b": 1.4, "c": 2.6, "d": 3.6}; y0 = {leaf: 0.0 for leaf in x}; y1 = {}
-    for ev in d.ordered_events:
-        if ev["type"] == "MERGE":
-            for ch in ev["children"]:
-                y1[ch] = level[ev["parent"]]
-            x[ev["parent"]] = sum(x[ch] for ch in ev["children"]) / 2; y0[ev["parent"]] = level[ev["parent"]]
+    for e in d.listing():
+        kind, ins, outs = d.events[e]
+        if kind == "merge":
+            for ch in ins:
+                y1[ch] = level[outs[0]]
+            x[outs[0]] = sum(x[ch] for ch in ins) / 2; y0[outs[0]] = level[outs[0]]
         else:
-            y1[ev["child"]] = level[ev["child"]]
-            for s, dx in zip(ev["parents"], (-0.45, 0.45)):
-                x[s] = x[ev["child"]] + dx; y0[s] = level[ev["child"]]
+            y1[ins[0]] = level[ins[0]]
+            for src, dx in zip(outs, (-0.45, 0.45)):
+                x[src] = x[ins[0]] + dx; y0[src] = level[ins[0]]
     y1["root"] = 5.5
     fig, ax = plt.subplots(figsize=(9, 6.5))
     for node in NODES:
@@ -464,22 +465,23 @@ def true_graph_figure(c, dest):
                 solid_capstyle="butt")
         mid = (y0[node] + min(y1[node], 5.3)) / 2
         ax.text(x[node] + 0.08, mid, f"{node}\nNe {ne[node]:,.0f}", fontsize=8, va="center", bbox=BACK, zorder=6)
-    for ev in d.ordered_events:
-        if ev["type"] == "MERGE":
-            p = ev["parent"]
-            for ch in ev["children"]:
+    for e in d.listing():
+        kind, ins, outs = d.events[e]
+        if kind == "merge":
+            p = outs[0]
+            for ch in ins:
                 ax.plot([x[ch], x[p]], [y0[p]] * 2, color="#3d3d3a", lw=2)
             ax.scatter([x[p]], [y0[p]], s=26, color=INK, zorder=5)
             ax.text(x[p], y0[p] - 0.1, f"t_{p} = {c['times'][p]:g}", fontsize=8.5, weight="bold", ha="center",
                     va="top", bbox=BACK, zorder=7)
         else:
-            ch = ev["child"]
-            for s in ev["parents"]:
-                ax.plot([x[ch], x[s]], [y1[ch]] * 2, color="#eb6834", lw=2, ls=(0, (3, 1.5)))
+            ch = ins[0]
+            for src in outs:
+                ax.plot([x[ch], x[src]], [y1[ch]] * 2, color="#eb6834", lw=2, ls=(0, (3, 1.5)))
             ax.scatter([x[ch]], [y1[ch]], s=26, color=INK, zorder=5)
             ax.text(x[ch], y1[ch] - 0.1, f"t_b_admix = {c['times']['b_admix']:g}", fontsize=8.5, weight="bold",
                     ha="center", va="top", bbox=BACK, zorder=7)
-            for s, text in zip(ev["parents"], (f"f_b1 = {c['fraction_b1']:g}", f"1 − f_b1 = {1 - c['fraction_b1']:g}")):
+            for s, text in zip(outs, (f"f_b1 = {c['fraction_b1']:g}", f"1 − f_b1 = {1 - c['fraction_b1']:g}")):
                 ax.text(x[s] + 0.08, y1[ch] + 0.22, text, fontsize=8, color="#eb6834", va="center", bbox=BACK, zorder=6)
     for leaf in POPS:
         ax.text(x[leaf], -0.25, leaf, fontsize=14, weight="bold", ha="center", va="top")

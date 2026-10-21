@@ -40,7 +40,7 @@ def main():
     run.save(supervisor_pid=os.getpid(), jobs=args.jobs,
              subsamples_per_scenario=target, planned_subsamples_per_scenario=c["replicates"],
              expected_blocks=2*c["blocks"]*c["pools"],
-             expected_candidate_fits=len(manifest["candidate_orders"])*2*len(args.sources)*2*c["pools"]*target,
+             expected_candidate_fits=len(manifest["candidates"])*2*len(args.sources)*2*c["pools"]*target,
              fitted_subsample_limit=0, visualized_subsample_limit=0)
     run.stage("compile")
     run.stage("simulate", ["--hapibd-command", " ".join(ibd.hapibd_command()), "--sources", *args.sources],

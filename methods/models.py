@@ -11,19 +11,19 @@ truncation constants, which it derives from the model source, so lp__ is the
 full log density under every engine.  Posteriors are unchanged; only additive
 constants move.
 
-Stan files live in methods/stan/:
-  *_Nfixed         one shared effective_N, gamma(4, 4/15000) prior; normal IBD
-                   likelihood on ibd_hat/ibd_se with the Poisson zero term for
-                   empty bins (needs an IBD SE; unreliable when that SE comes
-                   from few blocks)
-  *_Nfixed_poisson the same with the Poisson count likelihood below
-  *_Nvarying       independent Ne per branch: log-normal around a shared level
-                   (mu_log, sigma_log), no smoothing between neighbouring branches
-  *_poisson        (IBD-only / mixed) derived from the normal-likelihood file by
-                   stan/make_poisson.py
-  *_Nsmooth        per-branch Ne on a tree-structured log-normal random walk
-  *_poisson        IBD likelihood Poisson on raw segment counts, every bin
-  *_separate_ne    independent Ne trajectories for the IBD and SNP components
+Stan files live in methods/stan/; every one is the
+per-branch likelihood of branch.stanfunctions (the graph enters as a topology, not an
+event order) with its own data and branch-size model:
+  ibd_*      Poisson counts of IBD segments per length bin and leaf pair
+  snp_*      double-centred SNP covariance, normal with the jackknife SE
+  mixed_*    both, as independent
+  *_Nfixed   one effective_N for every branch, gamma(4, 4/15000)
+  *_Nvarying an independent log-normal size per branch around (mu_log, sigma_log)
+  *_Nsmooth  a log-Ne random walk along the flow (tau)
+  *_separate independent Nsmooth trajectories for the IBD and SNP terms
+
+A model's source is read through `ModelSpec.source`, which expands its `#include`
+lines, so the normaliser, the data check and the compiled copies all see the full text.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ class ModelSpec:
     file: str
     data: str             # "ibd", "snp" or "mixed"
     ne: str               # "fixed" (effective_N), "varying" (independent per branch) or "smooth" (random walk)
-    likelihood: str       # IBD likelihood: "normal" or "poisson"; "none" for SNP-only
+    likelihood: str       # IBD likelihood: "poisson"; "none" for SNP-only
     trajectories: int = 1  # Nsmooth: 2 = separate IBD and SNP Ne
 
     @property
@@ -48,22 +48,31 @@ class ModelSpec:
         return STAN / self.file
 
     @property
+    def source(self):
+        """The model's text with every `#include` expanded."""
+        return expand_includes(self.path.read_text(), self.path.parent)
+
+    @property
     def data_names(self):
         """Variables the model's `data {}` block declares."""
-        block = re.sub(r"//[^\n]*", "", _block(self.path.read_text(), "data"))
+        block = re.sub(r"//[^\n]*", "", _block(self.source, "data"))
         return set(re.findall(r"\b(\w+)\s*;", block))
 
 
+def expand_includes(text, folder):
+    """Replace each `#include name` line by that file's (expanded) text, as stanc does."""
+    def one(m):
+        return expand_includes((Path(folder) / m.group(1)).read_text(), folder).rstrip("\n")
+    return re.sub(r"(?m)^\s*#include\s+(\S+)\s*$", one, text)
+
+
 MODELS = {m.name: m for m in [
-    ModelSpec("ibd_Nfixed", "ibd_model_Nfixed.stan", "ibd", "fixed", "normal"),
-    ModelSpec("snp_Nfixed", "snp_model_Nfixed.stan", "snp", "fixed", "none"),
-    ModelSpec("mixed_Nfixed", "mixed_model_Nfixed.stan", "mixed", "fixed", "normal"),
     ModelSpec("ibd_Nfixed_poisson", "ibd_model_Nfixed_poisson.stan", "ibd", "fixed", "poisson"),
+    ModelSpec("snp_Nfixed", "snp_model_Nfixed.stan", "snp", "fixed", "none"),
     ModelSpec("mixed_Nfixed_poisson", "mixed_model_Nfixed_poisson.stan", "mixed", "fixed", "poisson"),
     ModelSpec("ibd_Nvarying_poisson", "ibd_model_Nvarying_poisson.stan", "ibd", "varying", "poisson"),
     ModelSpec("snp_Nvarying", "snp_model_Nvarying.stan", "snp", "varying", "none"),
     ModelSpec("mixed_Nvarying_poisson", "mixed_model_Nvarying_poisson.stan", "mixed", "varying", "poisson"),
-    ModelSpec("ibd_Nsmooth", "ibd_model_Nsmooth.stan", "ibd", "smooth", "normal"),
     ModelSpec("ibd_Nsmooth_poisson", "ibd_model_Nsmooth_poisson.stan", "ibd", "smooth", "poisson"),
     ModelSpec("snp_Nsmooth", "snp_model_Nsmooth.stan", "snp", "smooth", "none"),
     ModelSpec("mixed_Nsmooth_poisson", "mixed_model_Nsmooth_poisson.stan", "mixed", "smooth", "poisson"),
@@ -109,7 +118,7 @@ def truncation_constants(source):
 
 
 def normalized_source(spec):
-    source = spec.path.read_text()
+    source = spec.source
     extra, half = truncation_constants(source)
 
     def replace(m):
@@ -143,6 +152,6 @@ def normalized_model(spec, folder):
 
 def model_files():
     """Every Stan source, for manifest hashing."""
-    return sorted(STAN.glob("*.stan"))
+    return sorted(list(STAN.glob("*.stan")) + list(STAN.glob("*.stanfunctions")))
 
 

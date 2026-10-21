@@ -2,6 +2,7 @@ import unittest
 import numpy as np
 import study as s
 import run_study as runner
+from methods import stan_data as stan
 
 
 class DesignTests(unittest.TestCase):
@@ -56,24 +57,26 @@ class DesignTests(unittest.TestCase):
         self.assertIsNone(s.reference(c, "growth", "root")["t1"])
 
     def test_search_and_branch_map(self):
-        self.assertEqual(len(self.candidates), 29)
-        self.assertEqual(len({x["graph"] for x in self.candidates}), 22)
-        self.assertEqual(sum(x["explicit_loop"] for x in self.candidates), 2)
-        self.assertEqual(sum(x["correct"] for x in self.candidates), 4)
+        self.assertEqual(len(self.candidates), 22)
+        self.assertEqual([x["graph"] for x in self.candidates], list(range(1, 23)))
+        self.assertEqual(sum(x["explicit_loop"] for x in self.candidates), 1)
+        self.assertEqual([x["id"] for x in self.candidates if x["correct"]], ["g15", "g22"])
+        self.assertEqual(next(x for x in self.candidates if x["id"] == "g15")["newick"], "((a,b.1),(b.2,c))")
+        self.assertEqual(sum(x["admixed"] is None for x in self.candidates), 3)
+        self.assertEqual(len({s.graph_of(x).key() for x in self.candidates}), 22)
         for x in self.candidates:
-            d = s.quiet(s.replay, x["events"]); data = s.smooth_data(d)
+            data = stan.topology_data(s.graph_of(x))
             self.assertTrue(all(p == 0 or p > i+1 for i, p in enumerate(data["ne_parent"])))
-            bm = s.branch_map(x)
-            self.assertEqual(bool(bm), x["correct"])
-        g15 = next(x for x in self.candidates if x["id"] == "g15_o1")
+            self.assertEqual(bool(s.branch_map(x)), x["correct"])
+        g15 = next(x for x in self.candidates if x["id"] == "g15")
         self.assertEqual(sorted(s.branch_map(g15).values()), sorted(s.BACKBONE))
-        g22 = next(x for x in self.candidates if x["id"] == "g22_o1")
+        g22 = next(x for x in self.candidates if x["id"] == "g22")
         self.assertEqual(sorted(s.branch_map(g22).values()),
                          sorted(["a", "b", "c", "loop1", "loop2", "anc_b", "b.1", "b.2", "left", "right", "root"]))
         mapping = {m["name"]: m for m in s.event_parameters(g22, self.c)}
         self.assertEqual(mapping["loop_major_fraction"]["index"], 0)
         self.assertEqual(mapping["b_fraction"]["index"], 1)
-        self.assertTrue(runner.truth_for(g22, self.c)["correct_order"])
+        self.assertEqual(runner.truth_for(g22, self.c)["times"][0], self.c["times"]["loop_open"])
         slices = [[x["id"] for i, x in enumerate(self.candidates) if i % 4 == k] for k in range(4)]
         self.assertEqual(sorted(sum(slices, [])), sorted(x["id"] for x in self.candidates))
 
@@ -86,15 +89,15 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(tilt["0,0"]["slope"], 0.0)
 
     def test_summaries_carry_references(self):
-        x = next(x for x in self.candidates if x["id"] == "g15_o1")
+        x = next(x for x in self.candidates if x["id"] == "g15")
         count = np.ones((37, 3, 3), int)*2
         obs = dict(ibd_hat=np.ones((37, 3, 3))*.001, ibd_se=np.ones((37, 3, 3))*.0001,
-                   ibd_count=count, w_hat=np.eye(3)*.01, w_se=np.ones((3, 3))*.01, cm=1500)
+                   ibd_count=count, w_hat=np.eye(3)*.01, w_se=np.ones((3, 3))*.01,
+                   w_cov=np.eye(3)*1e-4, w_blocks=20, cm=1500)
         n = len(x["nodes"])
         sv = dict(cumulative_times=np.array([[30, 50, 100, 300]]*2, float),
                   admixture_fractions=np.array([[.7], [.8]]),
                   Ne_ibd=np.ones((2, n))*20000, Ne_snp=np.ones((2, n))*10000,
-                  ibd_fraction=np.ones((2, 37, 3, 3))*.001,
                   ibd_number=np.repeat((count/(1500*s.pair_counts(self.c)))[None], 2, axis=0),
                   W_centered=np.repeat(obs["w_hat"][None], 2, axis=0))
         r = runner.summaries(sv, np.array([.5, .5]), obs, x, self.c, "growth")

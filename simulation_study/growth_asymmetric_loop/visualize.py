@@ -404,7 +404,7 @@ def figures(c, data, paired, selection_rows, dest):
         fig, axes = plt.subplots(2, 4, figsize=(17, 7.5))
         for i_s, source in enumerate(SOURCES):
             for p, (key, div, title) in enumerate((("lp_ibd", 1, "IBD log-lik"), ("lp_snp", 1, "SNP log-lik"),
-                                                   ("chi2_ibd", n_ibd, "IBD chi²/n"), ("chi2_snp", 6, "SNP chi²/n"))):
+                                                   ("chi2_ibd", n_ibd, "IBD chi²/n"), ("chi2_snp", 3, "SNP chi²/n"))):
                 groups = [[r["likelihood_summaries"][key]["mean"]/div for r in data[(scenario, source, lab, v)] if key in r.get("likelihood_summaries", {})]
                           for lab, v in COMPARISONS]
                 box(axes[i_s, p], groups, 1.0 if key.startswith("chi2") else None)
