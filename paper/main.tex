@@ -1,0 +1,34 @@
+% =====================================================================
+%  Paper — main file
+%  Compiler: pdfLaTeX, bibliography: Biber (latexmk; output in build/)
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\input{preamble}
+
+\title{Recent and ancient admixture from one model:\\
+joint inference from IBD segments and allele-frequency covariance,\\
+with variational evidence for admixture-graph selection}
+\author{Qi Chen \and Daniel Lawson}
+\date{Draft, \today}
+
+\hypersetup{pdftitle={Recent and ancient admixture from one model}, pdfauthor={Qi Chen}}
+
+\begin{document}
+\maketitle
+
+
+\input{sections/00_abstract}
+\input{sections/01_introduction}
+\input{sections/02_model}
+\input{sections/03_inference}
+\input{sections/04_simulations}
+\input{sections/05_discussion}
+
+\printbibliography
+
+\appendix
+\input{sections/A_dependence}
+\input{sections/B_greedy}
+
+\end{document}

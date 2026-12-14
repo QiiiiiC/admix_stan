@@ -1,0 +1,27 @@
+{
+  "raw_vcf": "new_pipeline/real_data/high_cov/vcf/CCDG_14151_B01_GRM_WGS_2020-08-05_chr{chrom}.filtered.shapeit2-duohmm-phased.vcf.gz",
+  "panel": "real_data/work/ref/integrated_call_samples_v3.20130502.ALL.panel",
+  "genetic_map": "real_data/work/ref/map/chr_in_chrom_field/plink.chrchr{chrom}.GRCh38.map",
+  "arms": "new_pipeline/real_data/tools/HapNe/src/hapne/files/regions_grch38.txt",
+  "merge_jar": "new_pipeline/real_data/tools/merge-ibd-segments.jar",
+  "populations": ["YRI", "ESN", "CEU", "IBS", "CHB", "MXL", "PEL", "PUR", "CLM", "ASW", "GIH"],
+  "min_maf": 0.05,
+  "hapibd": {"thin_stride": 10, "min_seed": 1.5, "min_extend": 1.0, "min_output": 2.0, "min_markers": 100,
+             "merge_gap_cm": 0.6, "merge_discord": 1},
+  "ibd_mask_coverage_fold": 6.0,
+  "prune": {"r2": 0.25, "window_sites": 1000},
+  "bin_edges_cm": [2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0, 12.0, 15.0,
+                   20.0, 25.0],
+  "snp_se_block_cm": 5.0,
+  "model": "mixed_Nsmooth_poisson",
+  "fit_seeds": [1, 7, 13],
+  "T_max": 100000.0,
+  "max_admix": 2,
+  "admixture": {"bin": "/opt/miniconda3/envs/admixture_x86/bin/admixture", "K": [2, 3, 4], "cv_folds": 0,
+                "seeds": [1], "threads": 4},
+  "datasets": {
+    "mxl_ibs": ["YRI", "IBS", "CHB", "MXL"],
+    "pel_ibs": ["YRI", "IBS", "CHB", "PEL"],
+    "pur_ibs": ["YRI", "IBS", "CHB", "PUR"]
+  }
+}

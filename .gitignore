@@ -1,3 +1,17 @@
-
 __pycache__/
 *.pyc
+.DS_Store
+*.log
+
+# Heavy legacy inputs and third-party tools: kept on disk, not in git.
+# (They are in the history up to commit f9b4092 if ever needed.)
+new_pipeline/real_data/merged_pruned/vcf/
+new_pipeline/real_data/merged_pruned/genmap/
+new_pipeline/fastsmc_work/
+new_pipeline/real_data/tools/HapNe/
+
+# Compiled Stan programs (CmdStan rebuilds them from the .stan file)
+new_pipeline/models/*_model_N*
+new_pipeline/real_data/*_model_N*
+!*.stan
+!*.py

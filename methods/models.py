@@ -21,6 +21,7 @@ event order) with its own data and branch-size model:
   *_Nvarying an independent log-normal size per branch around (mu_log, sigma_log)
   *_Nsmooth  a log-Ne random walk along the flow (tau)
   *_separate independent Nsmooth trajectories for the IBD and SNP terms
+  *_power    the IBD log-likelihood of each length bin multiplied by ibd_power[b] (obs["ibd_power"])
 
 A model's source is read through `ModelSpec.source`, which expands its `#include`
 lines, so the normaliser, the data check and the compiled copies all see the full text.
@@ -78,6 +79,7 @@ MODELS = {m.name: m for m in [
     ModelSpec("mixed_Nsmooth_poisson", "mixed_model_Nsmooth_poisson.stan", "mixed", "smooth", "poisson"),
     ModelSpec("mixed_Nsmooth_poisson_separate", "mixed_model_Nsmooth_poisson_separate_ne.stan",
               "mixed", "smooth", "poisson", trajectories=2),
+    ModelSpec("mixed_Nsmooth_poisson_power", "mixed_model_Nsmooth_poisson_power.stan", "mixed", "smooth", "poisson"),
 ]}
 
 _SAMPLING = re.compile(

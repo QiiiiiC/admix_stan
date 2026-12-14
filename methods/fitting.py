@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 import re
+import shutil
 import time
 
 import numpy as np
@@ -165,6 +166,8 @@ def nuts(model, data, inits, seed, folder, chains=4, warmup=1000, samples=1000,
     result = dict(method="mcmc", sampling_settings=dict(warmup=warmup, samples=samples, chains=chains,
                                                         parallel_chains=parallel_chains, adapt_delta=adapt_delta))
     start = time.monotonic()
+    # chains of an interrupted attempt must not reach the evidence, which reads every CSV in this folder
+    shutil.rmtree(folder / "chains", ignore_errors=True)
     try:
         fit = model.sample(data=data, inits=inits, seed=seed, chains=chains, parallel_chains=parallel_chains,
                            iter_warmup=warmup, iter_sampling=samples, adapt_delta=adapt_delta,

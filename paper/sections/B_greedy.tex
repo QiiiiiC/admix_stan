@@ -1,0 +1,131 @@
+% !TEX root = ../main.tex
+\section{Stepwise addition of admixtures beyond two}\label{sec:greedy}
+
+This appendix records an exploratory search that the conclusions of the paper do not rely on.  The
+enumeration of Section~\ref{sec:real} stops at two admixtures, because the number of graphs grows
+too quickly beyond that.  The usual alternative is to add admixtures one at a time, as TreeMix does
+\citep{pickrell_inference_2012}.  We ran it to ask two questions.  Does the ELBO keep growing as
+admixtures are added?  And does stepwise addition find the graphs that the enumeration finds?  The
+graphs it selects are not results: they differ between datasets and between starting points, and we
+do not regard them as valid descriptions of these populations.
+
+\paragraph{Design.}  We used the three datasets with IBS.  A step takes the current graph, fits every
+graph that adds one admixture to it, and moves to the one with the highest ELBO.  The candidates are
+all the allowed ways of splitting one branch into two sources and attaching the new source to another
+branch: 78 graphs at the third admixture and 386 at the seventh.  Candidates are scored as in
+Section~\ref{sec:real} (three starts, then the 40 best from twelve more).  The search stops when the
+best candidate does not raise the ELBO.  We ran it from two starting points: the best tree, which is
+the stepwise search in its usual form, and the best graph with two admixtures from the enumeration.
+
+\paragraph{Results.}  Table~\ref{tab:greedy} gives the ELBO at each step, relative to the best graph
+with two admixtures from the enumeration.
+\begin{itemize}
+  \item \emph{The ELBO stops growing.}  From the best graph with two admixtures, the third admixture
+  adds 204 to 271 nats, the fourth 79 to 256 and the fifth 18 to 46.  The sixth lowers the ELBO in the
+  PEL and PUR datasets (by 19 and 14 nats) and adds 2 nats in the MXL dataset, where the seventh
+  lowers it by 16.  The search therefore selects five admixtures for PEL and PUR and six for MXL.
+  The selected graphs are 303 to 548 nats above the best graphs with two admixtures.
+  \item \emph{Stepwise addition from the tree misses the best graph with two admixtures.}  After two
+  steps it is 733 (MXL), 459 (PEL) and 711 (PUR) nats below the best graph of the enumeration.  The
+  best single admixture is not part of the best pair: in the MXL dataset it makes CHB the admixed
+  population, and a search that only adds cannot undo this.  With more admixtures the two searches
+  end within 5 to 25 nats of each other, through different graphs
+  (Figs.~\ref{fig:greedy-tree} and \ref{fig:greedy-best}).
+  \item \emph{The added admixtures are on the reference populations.}  In the MXL and PEL datasets
+  the third admixture is the same: IBS becomes a mixture, 87\% from the sister lineage of the
+  European source of the admixed population and 13\% from a sister lineage of CHB.  The three-way
+  admixture of MXL and PEL is kept.  In the graphs selected from the best graph with two admixtures
+  (Fig.~\ref{fig:greedy-best}; compare Fig.~\ref{fig:real}) IBS is admixed
+  twice in every dataset, and CHB receives a source with a share of 2\% or less in two of them.
+  \item \emph{The shares of the admixed population are not stable.}  The share of PEL from the
+  lineage that is sister to IBS falls from 43\% with two admixtures to 17\% in the selected graph, and
+  that of PUR rises from 77\% to 95\%.
+  \item \emph{The selected graphs do not agree, between datasets or between the two searches.}  No
+  two of the six selected graphs are the same graph.  They do not agree on the reference populations
+  either.  YRI, IBS and CHB are the same
+  samples in every dataset, so their relations should not depend on the fourth population.  With two
+  admixtures they do not: the three graphs are one graph.  In the selected graphs they do.  The tree
+  that is left when every admixture keeps its larger source joins YRI and CHB first in three of the
+  six graphs (MXL from both starts, PUR from the best graph), CHB and IBS first in the two PEL
+  graphs, and IBS and YRI first in the PUR graph from the tree.  Table~\ref{tab:references} follows
+  IBS back through its admixtures.  A share of IBS comes from a sister lineage of YRI only in the MXL
+  dataset (6\% and 10\%), and from a sister lineage of CHB in three graphs, with shares of 9\%, 12\%
+  and 62\%; in the PEL graph from the best graph most of IBS is a sister of CHB, and in the PEL graph
+  from the tree none of it is.
+\end{itemize}
+We do not read the added admixtures as events, and we do not trust the selected graphs.  Four
+populations give six entries of the SNP covariance, so further admixtures are supported mainly by
+IBD, and the IBD sharing between the reference populations is what the graphs with two admixtures
+fit worst: for example, 99 segments are shared between IBS and CHB in the MXL dataset, where a split
+several hundred generations ago predicts almost none.  These short segments are also the most
+overdispersed part of the data (Appendix~\ref{sec:app-dependence}).  The additional admixtures absorb
+this sharing.  What the search does show is about the method: the ELBO does not reward admixtures
+without limit, and stepwise addition is an unreliable substitute for enumeration, even at two
+admixtures.
+
+\begin{table}[tp]\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{ELBO of the best graph with each number of admixtures, for the three datasets with IBS.
+Every entry is the ELBO of one graph minus the ELBO of the best graph with two admixtures from the
+enumeration of that dataset, in nats, so 0 is that graph and a positive entry is a better graph.
+``enum.'': the best of all graphs with that number of admixtures (Section~\ref{sec:real}).  ``from
+tree'' and ``from best'': the best of the graphs that add one admixture to the graph in the row
+above, starting from the best tree or from the best graph with two admixtures.  Bold: the graph
+each search selects; the row below it is the step that did not raise the ELBO.  Stepwise values for
+0 and 1 admixtures are slightly above the enumeration because every candidate of these steps was
+fitted from 15 starts.}\label{tab:greedy}
+\begin{tabular}{l rrr rrr rrr}\toprule
+ & \multicolumn{3}{c}{MXL} & \multicolumn{3}{c}{PEL} & \multicolumn{3}{c}{PUR}\\\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+admixtures & enum. & from tree & from best & enum. & from tree & from best & enum. & from tree & from best\\\midrule
+0 & $-2753$ & $-2752$ & & $-4923$ & $-4923$ & & $-3548$ & $-3545$ & \\
+1 & $-1340$ & $-1340$ & & $-1701$ & $-1699$ & & $-1317$ & $-1311$ & \\
+2 & $0$ & $-733$ & $0$ & $0$ & $-459$ & $0$ & $0$ & $-711$ & $0$\\
+3 & & $-45$ & $+204$ & & $+279$ & $+271$ & & $+357$ & $+246$\\
+4 & & $+218$ & $+283$ & & $+381$ & $+393$ & & $+503$ & $+502$\\
+5 & & $\mathbf{+295}$ & $+301$ & & $\mathbf{+398}$ & $\mathbf{+424}$ & & $\mathbf{+554}$ & $\mathbf{+548}$\\
+6 & & $+289$ & $\mathbf{+303}$ & & $+393$ & $+405$ & & $+552$ & $+535$\\
+7 & & & $+287$ & & & & & & \\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[tp]\centering\small
+\caption{IBS in the graphs of the 1000 Genomes datasets: the best graph with two admixtures and the
+graphs selected by the two stepwise searches.  IBS is followed back through its admixtures, and
+each path ends at its first merge.  A path is a sister of YRI (of CHB) if more than half of YRI
+(of CHB) descends from the lineage it merges with; otherwise that lineage leads to no reference
+population, only to the admixed population or to other sources of IBS.  Each row sums to one.  IBS is
+the same sample in the three datasets.}\label{tab:references}
+\begin{tabular}{llcrrr}\toprule
+ & & & \multicolumn{3}{c}{share of IBS}\\\cmidrule(l){4-6}
+dataset & graph & admixtures & sister of YRI & sister of CHB & neither\\\midrule
+MXL & best with two admixtures & 2 & 0 & 0 & 1.000\\
+ & from tree & 5 & 0.055 & 0 & 0.945\\
+ & from best & 6 & 0.104 & 0.115 & 0.781\\\addlinespace
+PEL & best with two admixtures & 2 & 0 & 0 & 1.000\\
+ & from tree & 5 & 0 & 0 & 1.000\\
+ & from best & 5 & 0 & 0.615 & 0.385\\\addlinespace
+PUR & best with two admixtures & 2 & 0 & 0 & 1.000\\
+ & from tree & 5 & 0 & 0 & 1.000\\
+ & from best & 5 & 0 & 0.086 & 0.914\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tp]\centering
+% figures/real_graphs_from_tree.png <- real_data/runs/default/greedy_graphs_from_tree.png (figures/update_figures.sh)
+\includegraphics[width=\textwidth]{real_graphs_from_tree}
+\caption{The graphs selected by stepwise addition from the best tree (Table~\ref{tab:greedy}, bold
+in the columns ``from tree'').  Drawn as in Fig.~\ref{fig:real}: the backbone is solid, and every
+source off the backbone is dashed and labelled with its share; a source with a share below 5\% is
+thin and grey.  The populations are in the same order in every panel where the backbone allows it;
+here the backbone of the PUR graph does not, and its order differs.  The three graphs are different
+graphs, so each has its own backbone and order of events.}\label{fig:greedy-tree}
+\end{figure}
+
+\begin{figure}[tp]\centering
+% figures/real_graphs_from_best.png <- real_data/runs/default/greedy_graphs_from_best.png (figures/update_figures.sh)
+\includegraphics[width=\textwidth]{real_graphs_from_best}
+\caption{The graphs selected by stepwise addition from the best graph with two admixtures
+(Table~\ref{tab:greedy}, bold in the columns ``from best'').  Drawn as in
+Fig.~\ref{fig:greedy-tree}.  The backbones of the MXL and PUR graphs are the backbone of
+Fig.~\ref{fig:real}.}\label{fig:greedy-best}
+\end{figure}

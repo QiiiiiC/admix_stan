@@ -61,11 +61,13 @@ def topology_data(graph):
 
 
 def ibd_data(edges, obs, n_haploid, T_max):
-    """IBD observations.  obs is `blocks.aggregate` output (needs ibd_count and cm)."""
+    """IBD observations.  obs is `blocks.aggregate` output (needs ibd_count and cm).
+    obs["ibd_power"] (a number or one per bin; default 1) is used by the *_power models only."""
     edges = np.asarray(edges, float)
+    power = np.broadcast_to(np.asarray(obs.get("ibd_power", 1.0), float), (len(edges) - 1,))
     return dict(n_bins=len(edges) - 1, bin_length=[[lo, hi] for lo, hi in zip(edges[:-1], edges[1:])],
                 T_max=T_max, cm=obs["cm"], n_samples=[int(n) for n in n_haploid],
-                ibd_count=np.asarray(obs["ibd_count"], dtype=int).tolist())
+                ibd_count=np.asarray(obs["ibd_count"], dtype=int).tolist(), ibd_power=power.tolist())
 
 
 def snp_data(obs):

@@ -120,5 +120,30 @@ def report():
     print("\n".join(lines))
 
 
+def plot():
+    """margins.png: ELBO(T_true) - ELBO(G) per subsample, for G1 and G2, one panel per length."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from summarize import INK, MUTED
+    rows = {(ds, g): json.loads((OUT / run.name(ds) / f"{g}.json").read_text()) for ds in CASES for g in graphs()}
+    lengths = sorted({ds[1] for ds in CASES})
+    fig, axes = plt.subplots(1, len(lengths), figsize=(3.6 * len(lengths), 3.4))
+    rng = np.random.default_rng(0)
+    for ax, cm in zip(axes, lengths):
+        cases = [ds for ds in CASES if ds[1] == cm]
+        for x, (g, colour) in enumerate((("G1", "#2a6fdb"), ("G2", "#e08a1e"))):
+            d = np.array([rows[(ds, "T_true")]["elbo"] - rows[(ds, g)]["elbo"] for ds in cases])
+            ax.scatter(x + rng.uniform(-0.12, 0.12, len(d)), d, s=22, color=colour, edgecolor="white",
+                       linewidth=0.5, zorder=2)
+            ax.plot([x - 0.25, x + 0.25], [np.median(d)] * 2, color=INK, lw=1.5, zorder=3)
+        ax.axhline(0, color=MUTED, lw=1)
+        ax.set_xticks([0, 1], ["T_true − G1", "T_true − G2"]); ax.set_xlim(-0.6, 1.6)
+        ax.set_title(f"{cm} cM ({len(cases)} subsamples)", loc="left", fontsize=10)
+    axes[0].set_ylabel("ΔELBO (nats)")
+    fig.tight_layout()
+    fig.savefig(OUT / "margins.png", dpi=170, bbox_inches="tight"); plt.close(fig)
+
+
 if __name__ == "__main__":
-    {"run": run_fits, "report": report}[sys.argv[1]]()
+    {"run": run_fits, "report": report, "plot": plot}[sys.argv[1]]()

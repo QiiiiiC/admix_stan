@@ -1,0 +1,630 @@
+{
+ "window": 10.0,
+ "minor": 0.05,
+ "steps": [
+  {
+   "dataset": "mxl_ibs",
+   "search": "enumeration",
+   "n_admix": 2,
+   "candidates": 2526,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 85.78871420786004,
+   "margin_group": 85.78871420786004,
+   "accepted": true,
+   "group": "(((CHB,[X]1),(YRI,[X]2)),(IBS,[X]3))",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_tree",
+   "n_admix": 0,
+   "candidates": 15,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 385.14128162618954,
+   "margin_group": 385.14128162618954,
+   "accepted": true,
+   "group": "(((IBS,X),CHB),YRI)",
+   "reduced_admix": 0
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_tree",
+   "n_admix": 1,
+   "candidates": 14,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 120.56836810926552,
+   "margin_group": 824.1566646744486,
+   "accepted": true,
+   "group": "(((IBS,X),CHB),YRI)",
+   "reduced_admix": 0
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_tree",
+   "n_admix": 2,
+   "candidates": 40,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 66.64121414871192,
+   "margin_group": 66.64121414871192,
+   "accepted": true,
+   "group": "(((IBS,X),[CHB]1),(YRI,[CHB]2))",
+   "reduced_admix": 1
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_tree",
+   "n_admix": 3,
+   "candidates": 80,
+   "near": 2,
+   "groups": 2,
+   "in_best_group": 1,
+   "margin_graph": 0.23630726576845973,
+   "margin_group": 0.23630726576845973,
+   "accepted": true,
+   "group": "(((CHB,[YRI]1),(X,[IBS]1)),([IBS]2,[YRI]2))",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_tree",
+   "n_admix": 4,
+   "candidates": 132,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 34.213541487618386,
+   "margin_group": 34.213541487618386,
+   "accepted": true,
+   "group": "(((IBS,[X]1),[(CHB,[X]2)]1),(YRI,[(CHB,[X]2)]2))",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_tree",
+   "n_admix": 5,
+   "candidates": 198,
+   "near": 3,
+   "groups": 3,
+   "in_best_group": 1,
+   "margin_graph": 0.2916810642019527,
+   "margin_group": 0.2916810642019527,
+   "accepted": true,
+   "group": "(((([IBS]1,[X]1),[(CHB,[X]2)]1),[X]3),((YRI,[IBS]2),[(CHB,[X]2)]2))",
+   "reduced_admix": 4
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_tree",
+   "n_admix": 6,
+   "candidates": 272,
+   "near": 9,
+   "groups": 8,
+   "in_best_group": 1,
+   "margin_graph": 0.12329965615174387,
+   "margin_group": 0.12329965615174387,
+   "accepted": false,
+   "group": "((((CHB,[X]1),[X]2),YRI),((IBS,[X]3),[X]4))",
+   "reduced_admix": 3
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_best",
+   "n_admix": 3,
+   "candidates": 78,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 12.483298583050328,
+   "margin_group": 12.483298583050328,
+   "accepted": true,
+   "group": "((((CHB,[IBS]1),[X]1),YRI),([IBS]2,[X]2))",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_best",
+   "n_admix": 4,
+   "candidates": 134,
+   "near": 4,
+   "groups": 4,
+   "in_best_group": 1,
+   "margin_graph": 4.94587623518396,
+   "margin_group": 4.94587623518396,
+   "accepted": true,
+   "group": "((((CHB,[IBS]1),[X]1),((YRI,[X]2),[IBS]2)),([IBS]3,[X]3))",
+   "reduced_admix": 4
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_best",
+   "n_admix": 5,
+   "candidates": 204,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 15.05370826660851,
+   "margin_group": 16.77007885350531,
+   "accepted": true,
+   "group": "((((CHB,[IBS]1),[X]1),((YRI,[X]2),[IBS]2)),([IBS]3,[X]3))",
+   "reduced_admix": 4
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_best",
+   "n_admix": 6,
+   "candidates": 280,
+   "near": 21,
+   "groups": 11,
+   "in_best_group": 2,
+   "margin_graph": 2.0597943685046403,
+   "margin_group": 2.2380178809075915,
+   "accepted": true,
+   "group": "((((CHB,[IBS]1),[X]1),((YRI,[X]2),[IBS]2)),(([IBS]3,[X]3),[X]4))",
+   "reduced_admix": 5
+  },
+  {
+   "dataset": "mxl_ibs",
+   "search": "from_best",
+   "n_admix": 7,
+   "candidates": 386,
+   "near": 28,
+   "groups": 26,
+   "in_best_group": 1,
+   "margin_graph": 1.3469352933465188,
+   "margin_group": 1.3469352933465188,
+   "accepted": false,
+   "group": "(((((CHB,[IBS]1),[X]1),(YRI,[IBS]2)),[X]2),(([IBS]3,[X]3),[X]4))",
+   "reduced_admix": 5
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "enumeration",
+   "n_admix": 2,
+   "candidates": 2526,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 114.42902094153658,
+   "margin_group": 114.42902094153658,
+   "accepted": true,
+   "group": "(((CHB,[X]1),(YRI,[X]2)),(IBS,[X]3))",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "from_tree",
+   "n_admix": 0,
+   "candidates": 15,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 254.63946010362088,
+   "margin_group": 254.63946010362088,
+   "accepted": true,
+   "group": "(((IBS,X),CHB),YRI)",
+   "reduced_admix": 0
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "from_tree",
+   "n_admix": 1,
+   "candidates": 14,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 170.24022610640714,
+   "margin_group": 170.24022610640714,
+   "accepted": true,
+   "group": "(((IBS,X),CHB),YRI)",
+   "reduced_admix": 0
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "from_tree",
+   "n_admix": 2,
+   "candidates": 39,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 37.15156203054494,
+   "margin_group": 37.15156203054494,
+   "accepted": true,
+   "group": "(((CHB,[X]1),(IBS,[X]2)),YRI)",
+   "reduced_admix": 1
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "from_tree",
+   "n_admix": 3,
+   "candidates": 78,
+   "near": 3,
+   "groups": 2,
+   "in_best_group": 2,
+   "margin_graph": 2.0917782925614574,
+   "margin_group": 5.504840152192287,
+   "accepted": true,
+   "group": "((((IBS,[X]1),[X]2),(CHB,[X]3)),YRI)",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "from_tree",
+   "n_admix": 4,
+   "candidates": 131,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 21.13422131779987,
+   "margin_group": 21.13422131779987,
+   "accepted": true,
+   "group": "((((CHB,[X]1),[(IBS,[X]2)]1),([(IBS,[X]2)]2,[X]3)),YRI)",
+   "reduced_admix": 3
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "from_tree",
+   "n_admix": 5,
+   "candidates": 194,
+   "near": 6,
+   "groups": 1,
+   "in_best_group": 6,
+   "margin_graph": 3.9704369855951427,
+   "margin_group": 12.723884334863214,
+   "accepted": true,
+   "group": "((((CHB,[X]1),[(IBS,[X]2)]1),([(IBS,[X]2)]2,[X]3)),YRI)",
+   "reduced_admix": 3
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "from_tree",
+   "n_admix": 6,
+   "candidates": 268,
+   "near": 12,
+   "groups": 9,
+   "in_best_group": 1,
+   "margin_graph": 0.2572685925947553,
+   "margin_group": 0.2572685925947553,
+   "accepted": false,
+   "group": "((((IBS,[X]1),[X]2),(CHB,[X]3)),YRI)",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "from_best",
+   "n_admix": 3,
+   "candidates": 78,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 35.15343260847635,
+   "margin_group": 35.15343260847635,
+   "accepted": true,
+   "group": "((((CHB,[IBS]1),[X]1),YRI),([IBS]2,[X]2))",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "from_best",
+   "n_admix": 4,
+   "candidates": 134,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 24.548446205006485,
+   "margin_group": 24.548446205006485,
+   "accepted": true,
+   "group": "((((CHB,[IBS]1),[X]1),YRI),([IBS]2,[X]2))",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "from_best",
+   "n_admix": 5,
+   "candidates": 195,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 10.256475335964524,
+   "margin_group": 10.256475335964524,
+   "accepted": true,
+   "group": "((((CHB,[IBS]1),[X]1),YRI),(([IBS]2,[X]2),[IBS]3))",
+   "reduced_admix": 3
+  },
+  {
+   "dataset": "pel_ibs",
+   "search": "from_best",
+   "n_admix": 6,
+   "candidates": 287,
+   "near": 18,
+   "groups": 11,
+   "in_best_group": 1,
+   "margin_graph": 0.131013259482188,
+   "margin_group": 0.131013259482188,
+   "accepted": false,
+   "group": "((((CHB,[IBS]1),[X]1),(YRI,[([IBS]2,[X]2)]1)),([([IBS]2,[X]2)]2,[IBS]3))",
+   "reduced_admix": 4
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "enumeration",
+   "n_admix": 2,
+   "candidates": 2526,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 43.50586091807486,
+   "margin_group": 605.2025709142645,
+   "accepted": true,
+   "group": "(((CHB,[X]1),(YRI,[X]2)),(IBS,[X]3))",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "from_tree",
+   "n_admix": 0,
+   "candidates": 15,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 108.4797910400921,
+   "margin_group": 108.4797910400921,
+   "accepted": true,
+   "group": "(((IBS,X),YRI),CHB)",
+   "reduced_admix": 0
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "from_tree",
+   "n_admix": 1,
+   "candidates": 14,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 447.26413552771646,
+   "margin_group": 447.26413552771646,
+   "accepted": true,
+   "group": "(((IBS,[X]1),(YRI,[X]2)),CHB)",
+   "reduced_admix": 1
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "from_tree",
+   "n_admix": 2,
+   "candidates": 36,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 67.65470763246435,
+   "margin_group": 67.65470763246435,
+   "accepted": true,
+   "group": "(((YRI,[X]1),[(IBS,[X]2)]1),(CHB,[(IBS,[X]2)]2))",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "from_tree",
+   "n_admix": 3,
+   "candidates": 74,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 31.937581192138623,
+   "margin_group": 31.937581192138623,
+   "accepted": true,
+   "group": "((((YRI,[X]1),[(IBS,[X]2)]1),[X]3),(CHB,[(IBS,[X]2)]2))",
+   "reduced_admix": 3
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "from_tree",
+   "n_admix": 4,
+   "candidates": 123,
+   "near": 3,
+   "groups": 1,
+   "in_best_group": 3,
+   "margin_graph": 0.8218338828352216,
+   "margin_group": 42.552414471218526,
+   "accepted": true,
+   "group": "((((YRI,[X]1),[(IBS,[X]2)]1),[X]3),(CHB,[(IBS,[X]2)]2))",
+   "reduced_admix": 3
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "from_tree",
+   "n_admix": 5,
+   "candidates": 193,
+   "near": 4,
+   "groups": 3,
+   "in_best_group": 1,
+   "margin_graph": 1.787363922903637,
+   "margin_group": 1.787363922903637,
+   "accepted": true,
+   "group": "((((YRI,[X]1),[(([IBS]1,[X]2),[IBS]2)]1),[X]3),(CHB,[(([IBS]1,[X]2),[IBS]2)]2))",
+   "reduced_admix": 4
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "from_tree",
+   "n_admix": 6,
+   "candidates": 270,
+   "near": 3,
+   "groups": 2,
+   "in_best_group": 2,
+   "margin_graph": 1.4557419799835998,
+   "margin_group": 1.4557419799835998,
+   "accepted": false,
+   "group": "((((YRI,[X]1),[(([IBS]1,[X]2),[IBS]2)]1),[X]3),(CHB,[(([IBS]1,[X]2),[IBS]2)]2))",
+   "reduced_admix": 4
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "from_best",
+   "n_admix": 3,
+   "candidates": 78,
+   "near": 6,
+   "groups": 3,
+   "in_best_group": 1,
+   "margin_graph": 7.482957620535444,
+   "margin_group": 7.482957620535444,
+   "accepted": true,
+   "group": "(((CHB,[X]1),(YRI,[X]2)),(IBS,[X]3))",
+   "reduced_admix": 2
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "from_best",
+   "n_admix": 4,
+   "candidates": 131,
+   "near": 1,
+   "groups": 1,
+   "in_best_group": 1,
+   "margin_graph": 34.88213654808271,
+   "margin_group": 34.88213654808271,
+   "accepted": true,
+   "group": "((((YRI,[X]1),[([IBS]1,[X]2)]1),(CHB,[([IBS]1,[X]2)]2)),([([IBS]1,[X]2)]3,[IBS]2))",
+   "reduced_admix": 4
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "from_best",
+   "n_admix": 5,
+   "candidates": 187,
+   "near": 2,
+   "groups": 2,
+   "in_best_group": 1,
+   "margin_graph": 6.237840536092449,
+   "margin_group": 6.237840536092449,
+   "accepted": true,
+   "group": "((((CHB,[([IBS]1,[X]1)]1),[IBS]2),((YRI,[X]2),[([IBS]1,[X]1)]2)),([([IBS]1,[X]1)]3,[IBS]3))",
+   "reduced_admix": 5
+  },
+  {
+   "dataset": "pur_ibs",
+   "search": "from_best",
+   "n_admix": 6,
+   "candidates": 274,
+   "near": 3,
+   "groups": 3,
+   "in_best_group": 1,
+   "margin_graph": 8.083581377545784,
+   "margin_group": 8.083581377545784,
+   "accepted": false,
+   "group": "((((CHB,[([IBS]1,[X]1)]1),([IBS]2,[X]2)),((YRI,[X]3),[([IBS]1,[X]1)]2)),([([IBS]1,[X]1)]3,[IBS]3))",
+   "reduced_admix": 6
+  }
+ ],
+ "across": {
+  "enumeration": {
+   "keys": [
+    "(((CHB,[[X]1]1),(YRI,[[X]1]2)),(IBS,[X]2))",
+    "(((CHB,[[X]1]1),(YRI,[[X]1]2)),(IBS,[X]2))",
+    "(((CHB,[[X]1]1),(YRI,[[X]1]2)),(IBS,[X]2))"
+   ],
+   "groups": [
+    "(((CHB,[X]1),(YRI,[X]2)),(IBS,[X]3))",
+    "(((CHB,[X]1),(YRI,[X]2)),(IBS,[X]3))",
+    "(((CHB,[X]1),(YRI,[X]2)),(IBS,[X]3))"
+   ],
+   "admixed_leaves": [
+    {
+     "X": 3
+    },
+    {
+     "X": 3
+    },
+    {
+     "X": 3
+    }
+   ],
+   "n_admix": [
+    2,
+    2,
+    2
+   ],
+   "n_admix_reduced": [
+    2,
+    2,
+    2
+   ]
+  },
+  "from_tree": {
+   "keys": [
+    "(((([IBS]1,[X]1),[(CHB,[([X]2,[YRI]1)]1)]1),[([X]2,[YRI]1)]2),(([IBS]2,[YRI]2),[(CHB,[([X]2,[YRI]1)]1)]2))",
+    "(((YRI,[[X]1]1),[((CHB,[[[X]1]2]1),[(IBS,[X]2)]1)]1),(([(IBS,[X]2)]2,[[[X]1]2]2),[((CHB,[[[X]1]2]1),[(IBS,[X]2)]1)]2))",
+    "(((([YRI]1,[[X]1]1),[(([IBS]1,[[X]1]2),[IBS]2)]1),[X]2),(([(([IBS]1,[[X]1]2),[IBS]2)]2,[YRI]2),CHB))"
+   ],
+   "groups": [
+    "(((([IBS]1,[X]1),[(CHB,[X]2)]1),[X]3),((YRI,[IBS]2),[(CHB,[X]2)]2))",
+    "((((CHB,[X]1),[(IBS,[X]2)]1),([(IBS,[X]2)]2,[X]3)),YRI)",
+    "((((YRI,[X]1),[(([IBS]1,[X]2),[IBS]2)]1),[X]3),(CHB,[(([IBS]1,[X]2),[IBS]2)]2))"
+   ],
+   "admixed_leaves": [
+    {
+     "IBS": 2,
+     "X": 3
+    },
+    {
+     "X": 3
+    },
+    {
+     "IBS": 2,
+     "X": 3
+    }
+   ],
+   "n_admix": [
+    5,
+    5,
+    5
+   ],
+   "n_admix_reduced": [
+    4,
+    3,
+    4
+   ]
+  },
+  "from_best": {
+   "keys": [
+    "((((YRI,[([CHB]1,[[X]1]1)]1),[[IBS]1]1),(([CHB]2,[[IBS]1]2),[([CHB]1,[[X]1]1)]2)),(([IBS]2,[X]2),[[X]1]2))",
+    "(((([CHB]1,[[IBS]1]1),[([CHB]2,[X]1)]1),(YRI,[([CHB]2,[X]1)]2)),(([IBS]2,[X]2),[[IBS]1]2))",
+    "((((CHB,[[([IBS]1,[X]1)]1]1),[[IBS]2]1),((YRI,[X]2),[[([IBS]1,[X]1)]1]2)),([([IBS]1,[X]1)]2,[[IBS]2]2))"
+   ],
+   "groups": [
+    "((((CHB,[IBS]1),[X]1),((YRI,[X]2),[IBS]2)),(([IBS]3,[X]3),[X]4))",
+    "((((CHB,[IBS]1),[X]1),YRI),(([IBS]2,[X]2),[IBS]3))",
+    "((((CHB,[([IBS]1,[X]1)]1),[IBS]2),((YRI,[X]2),[([IBS]1,[X]1)]2)),([([IBS]1,[X]1)]3,[IBS]3))"
+   ],
+   "admixed_leaves": [
+    {
+     "IBS": 3,
+     "X": 4
+    },
+    {
+     "IBS": 3,
+     "X": 2
+    },
+    {
+     "IBS": 3,
+     "X": 2
+    }
+   ],
+   "n_admix": [
+    6,
+    5,
+    5
+   ],
+   "n_admix_reduced": [
+    5,
+    3,
+    5
+   ]
+  }
+ }
+}

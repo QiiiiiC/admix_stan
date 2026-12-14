@@ -1,0 +1,595 @@
+% !TEX root = ../main.tex
+\section{Simulations and application}\label{sec:sims}
+
+Genomes were simulated with msprime \citep{baumdicker_msprime_2022} in independent 25\,cM blocks.  Genome
+lengths of 50--1000\,cM were formed by drawing blocks without replacement.  IBD was read off the
+genealogies (``true IBD'') or called with hap-IBD \citep{zhou_fast_2020} from the simulated haplotypes.
+SNPs were ascertained as mutations older than the root, with minor allele frequency at least 0.05.
+
+\subsection{Priors}\label{sec:priors}
+
+All fits use the following priors $p(\theta\mid T)$.
+\begin{itemize}
+  \item \emph{Event waiting times}: $\tau_e\sim\mathrm{Exponential}(0.01)$ truncated to $\tau_e\ge1$
+  (mean about 100 generations).
+  \item \emph{Admixture fractions}: $f\sim\mathrm{Beta}(1,1)$.
+  \item \emph{Effective population sizes}, one of three priors:
+  \begin{itemize}
+    \item \emph{fixed}: one effective population size $N$ shared by all branches, $N\sim\mathrm{Gamma}(4,\ 4/15000)$;
+    \item \emph{varying}: independent $\log N_a=\mu+\sigma z_a$ with $z_a\sim\mathcal N(0,1)$;
+    \item \emph{smooth}: a random walk on $\log N_a$ along the flow of the graph.  The root is as in
+    \emph{varying}, and every other branch steps from the branch it flows into,
+    \[ \log N_a\sim\mathcal N\!\big(\log N_{\mathrm{parent}(a)},\ \omega^2\,(e_a-s_a)/100\big), \]
+    where an admixed branch is centred on the $f$-weighted mean of its two sources' $\log N$.
+  \end{itemize}
+  The hyperpriors are $\mu\sim\mathcal N(\log 15000,\ 0.53^2)$ and $\sigma,\omega\sim\mathcal
+  N^+(0,\ 0.3^2)$.  The value 0.53 is the standard deviation of $\log N$ under the Gamma prior of
+  \emph{fixed}, so the overall level of the sizes has the same prior spread under all three priors.
+\end{itemize}
+
+\subsection{Recent and ancient admixture together}\label{sec:recent-ancient}
+
+IBD segments are informative mainly about the last tens to about a hundred generations.  They are
+less powerful for older events, but still contain some information about them.  Allele-frequency
+covariance measures drift over the whole history.  This experiment asks whether the joint model can
+recover a graph that has one event of each kind, when each data type on its own sees only one.
+
+\paragraph{Design.}  The generating graph $T_{\mathrm{true}}$ (Fig.~\ref{fig:recent-ancient}a) has
+four populations, with a haploid effective population size of $10^4$ on every branch.  It contains
+two events:
+\begin{itemize}
+  \item \emph{a recent loop}: 20 generations ago, $a$ takes half its ancestry from a lineage that
+  merges with $b$ at 60 generations, and the two halves of $a$'s ancestry rejoin at 100;
+  \item \emph{an ancient admixture}: 500 generations ago, $c$ takes 0.7 of its ancestry from a lineage
+  that merges with the $(a,b)$ ancestor at 700, and 0.3 from one that merges with $d$ at 900.
+\end{itemize}
+The root is at 1000 generations.  Each population has 20 diploid samples.  We simulated a pool of
+100 blocks of 25\,cM.  For each genome length from 50 to 1000\,cM, we drew 100 subsamples of blocks
+without replacement from this pool.  Subsamples of the same length therefore overlap, so the
+proportions of subsamples reported below measure sensitivity to which part of the genome is sampled, not rates over independent
+replicates.
+
+Two alternatives each drop one event (Fig.~\ref{fig:recent-ancient}a): $T_{\mathrm{alt1}}$ has no recent
+loop ($a$ and $b$ merge directly), and $T_{\mathrm{alt2}}$ has no ancient admixture ($c$ joins
+$((a,b),d)$ at the root).  We fitted all three topologies with the IBD-only, SNP-only and joint models,
+each with one effective population size shared by all branches (fixed prior), using Pathfinder
+with three starts of four paths each (Section~\ref{sec:inference}).  In this study the ELBO of a fit
+is the mean over all twelve paths, not the best path.  For each event, we report the proportion of
+subsamples in which
+$T_{\mathrm{true}}$ has the higher ELBO than the alternative that lacks it, and the median
+$\Delta\mathrm{ELBO}$.
+
+\paragraph{Results.}  Each data type sees one event, and the joint model sees both
+(Fig.~\ref{fig:recent-ancient}b).
+\begin{itemize}
+  \item \emph{IBD alone} keeps the recent loop in 66\% of subsamples at 50\,cM, 91\% at 100\,cM and
+  100\% from 150\,cM, with a median $\Delta$ELBO that grows from +7 nats at 100\,cM to +132 at
+  1000\,cM.  It does not see the ancient admixture: median $\Delta$ELBO is about $-1$ at every length,
+  so it prefers the simpler graph.
+  \item \emph{SNP alone} keeps the ancient admixture in 88\% of subsamples at 50\,cM and 100\% from
+  100\,cM, with a median $\Delta$ELBO that grows from +12 nats at 100\,cM to +193 at 1000\,cM.  It does
+  not see the recent loop: median $\Delta$ELBO is $-3.5$ to $-5.6$, so it prefers the simpler graph.
+  \item \emph{The joint model} keeps both events in 85\% of subsamples at 50\,cM and 100\% from
+  100\,cM.  On each contrast its margin is comparable to that of the data type that sees the event:
+  at 1000\,cM, +156 nats against +132 for the recent loop and +181 against +193 for the ancient
+  admixture.
+\end{itemize}
+\paragraph{Robustness to IBD detection.}  The conclusions do not depend on how IBD is detected
+(Fig.~\ref{fig:recent-ancient}c).  With segments called by hap-IBD from the simulated genotypes (perfectly phased, without genotyping
+error) instead of the true segments, IBD alone keeps the recent loop in
+67\% of subsamples at 50\,cM, 93\% at 100\,cM and 98--100\% from 150\,cM, and still does not see the
+ancient admixture.  The joint model keeps both events in 75\% of subsamples at 50\,cM, 98\% at
+100\,cM, 99\% at 150\,cM and 100\% from 200\,cM.  Its margins at 1000\,cM are +145 nats for the recent
+loop and +178 for the ancient admixture, against +156 and +181 with true IBD.
+
+\begin{figure}[tp]\centering
+% figures/recent_ancient_topologies.png <- simulation_study/admix_thru_b_plus_ancient/summary/figures/topology_candidates.png (figures/update_figures.sh)
+\includegraphics[width=\textwidth]{recent_ancient_topologies}\\[2mm]
+% figures/recent_ancient_win_rate.png <- simulation_study/admix_thru_b_plus_ancient/summary/figures/win_rate_true.png (figures/update_figures.sh)
+\includegraphics[width=\textwidth]{recent_ancient_win_rate}\\[2mm]
+% figures/recent_ancient_win_rate_hapibd.png <- simulation_study/admix_thru_b_plus_ancient/summary/figures/win_rate_hapibd.png (figures/update_figures.sh)
+\includegraphics[width=\textwidth]{recent_ancient_win_rate_hapibd}
+\caption{Recent and ancient admixture.  (a) The generating graph and the two alternatives, each
+missing one event.  (b) Proportion of subsamples in which each model prefers the true graph, with true
+IBD segments.  (c) The same with IBD segments called by hap-IBD.}\label{fig:recent-ancient}
+\end{figure}
+
+\subsection{ELBO as evidence}\label{sec:evidence}
+
+We rank topologies by their ELBO, not by the log evidence $\log Z=\log p(D\mid T)$, which can only
+be estimated, at much greater cost.  The ELBO
+lies below $\log Z$ by $\mathrm{KL}(q\,\|\,p(\theta\mid D,T))$, and this gap is not small.  But a
+ranking only needs differences between topologies.  If the gap is about the same for every topology,
+it cancels in $\Delta\mathrm{ELBO}$, which then tracks $\Delta\log Z$ and gives the same ranking.  We
+test this by computing both on the same data.
+
+\paragraph{Design.}  The generating graph is the four-leaf topology of Fig.~\ref{fig:topology}.
+Population $b$ is admixed 20 generations ago, taking a fraction 0.7 from the lineage $b_1$ and 0.3 from
+$b_2$.  Then $b_1$ merges with $a$ at 60 generations, $b_2$ with $c$ at 100, $(c,b_2)$ with $d$ at 200,
+and the root is at 400.  In the \emph{growth} design, the effective population sizes mimic
+exponential growth while staying constant along each branch:
+\begin{itemize}
+  \item every lineage grows log-linearly from a haploid size of $10^4$ at the root to its own present
+  size: 150{,}000 for $a$, 50{,}000 for $b$, 100{,}000 for $c$ and 30{,}000 for $d$;
+  \item a branch shared by several leaves follows the geometric mean of their present sizes;
+  \item each branch takes the value of this curve at the midpoint of its time interval.
+\end{itemize}
+The resulting branch sizes range from 10{,}000 at the root to 122{,}429 on the branch leading to $a$.
+The \emph{varying} design has the same graph and times, with fixed sizes between 5{,}000 and 20{,}000
+that differ between branches.  Each population has 20 diploid samples.
+
+\paragraph{Comparison.}  We fitted $T_{\mathrm{true}}$ and the tree $T_{\mathrm{null}}=((a,b),(c,d))$
+with the joint model, smooth prior and true IBD.  For each fit we computed two quantities: the ELBO of the best
+Pathfinder path (Section~\ref{sec:inference}), and $\log Z$ estimated by NUTS and bridge sampling,
+whose estimated error is below 0.1 nats.  We used 10 subsamples per genome length
+from 50 to 1000\,cM, in each design: 160 subsamples in all (Fig.~\ref{fig:elbo} shows the growth
+design).
+\begin{itemize}
+  \item \emph{The gap is large but stable.}  $\log Z-\mathrm{ELBO}$ is $13.4\pm1.9$ nats for
+  $T_{\mathrm{true}}$ and $7.7\pm1.3$ for $T_{\mathrm{null}}$ in the growth design, and $14.5\pm1.4$ and
+  $9.2\pm1.3$ in the varying design.  It changes little with genome length.
+  \item \emph{The gap nearly cancels in the difference.}  Over the same subsamples, $\Delta\log Z$
+  ranges from 9 to 1412 nats.  The residual $\Delta\log Z-\Delta\mathrm{ELBO}$ stays at $5.7\pm1.4$
+  nats (growth) and $5.3\pm1.7$ (varying), with no trend in genome length.  $\Delta$ELBO therefore
+  falls on a line parallel to the identity (Fig.~\ref{fig:elbo}, middle).
+  \item \emph{The ranking is preserved.}  In all 160 subsamples, ELBO and $\log Z$ prefer the same
+  topology.  The residual is positive because the gap is larger for $T_{\mathrm{true}}$ than for
+  $T_{\mathrm{null}}$, so $\Delta$ELBO understates the margin of the true graph by a few nats.
+\end{itemize}
+The ELBO can therefore stand in for $\log Z$ when ranking topologies, although its differences are
+shifted by a few nats and should not be read as exact log Bayes factors.  A Pathfinder fit takes about
+5\,s; a NUTS run with bridge sampling takes 1--2\,min.
+
+\begin{figure}[tp]\centering
+% figures/elbo_vs_logz.png <- simulation_study/four_leaf_b_admixture_growth_ne/summary/figures/elbo_vs_logz.png (figures/update_figures.sh)
+\includegraphics[width=\textwidth]{elbo_vs_logz}
+\caption{Pathfinder ELBO against the evidence estimated by bridge sampling (joint model, true IBD).  Left: $\log Z-$ELBO per
+topology.  Middle: $\Delta\log Z$ against $\Delta$ELBO.  Right: identification by either criterion.}\label{fig:elbo}
+\end{figure}
+
+\subsection{Search over topologies}\label{sec:search}
+
+Finding the best graph among all topologies is a non-convex problem in a space that grows
+super-exponentially with the number of populations.  As in admixturegraph
+\citep{leppala_admixturegraph_2017}, we separate finding graphs from scoring them, and here address
+only the scoring.  We therefore work with a problem small enough for brute force: we fit every graph
+in the space and take the one with the highest ELBO (Section~\ref{sec:inference}).  This experiment asks whether the true graph comes out on top among all
+of them, including the graphs that differ from it by a single change.
+
+\paragraph{Design.}  The data come from the two four-leaf designs of Section~\ref{sec:evidence}.  The
+space is every graph on $a,b,c,d$ with at most one admixture, excluding bubbles and basal admixtures: 153
+graphs, of which 15 are trees.  We fitted all 153 to four datasets, one subsample each of the growth
+and varying designs at 100 and 1000\,cM.  Fits used the joint model with the smooth prior and true
+IBD, and Pathfinder with three starts of one path each; a graph's score is the best ELBO among the
+starts.  Fig.~\ref{fig:search-graphs} draws the graphs that come closest to the truth.
+
+The closest rivals are $G_1$ and $G_2$, which differ from $T_{\mathrm{true}}$ only in where $b$'s
+minor source joins the $(c,d)$ clade: with $d$ instead of $c$ ($G_1$), or with the ancestor of $c$ and
+$d$ ($G_2$).  To see how often they could be chosen instead of the truth, we fitted $T_{\mathrm{true}}$,
+$G_1$ and $G_2$ to 20 subsamples of 100\,cM and 5 of 1000\,cM in the growth design.  As in
+Section~\ref{sec:recent-ancient}, subsamples are drawn from one pool of blocks and overlap.
+
+\paragraph{Results.}
+\begin{itemize}
+  \item \emph{The true graph is the best of all 153 in every dataset} (Fig.~\ref{fig:search}a).  At
+  1000\,cM its margin over the next graph is 85 nats (growth) and 595 nats (varying), and at 100\,cM in
+  the varying design 65 nats.  The tree $T_{\mathrm{null}}=((a,b),(c,d))$ is 26--1384 nats below it.
+  \item \emph{The margin is narrow only for the closest rivals on short genomes.}  At 100\,cM in the
+  growth design, $T_{\mathrm{true}}$ leads $G_1$ and $G_2$ by only about 1 nat in the dataset of
+  Fig.~\ref{fig:search}a.  Over 20 subsamples of this length, the median margin is 12--13 nats, and
+  each rival beats the truth in one subsample (Fig.~\ref{fig:search}b).  At 1000\,cM the median
+  margin is 98 nats and the truth is never beaten.
+  \item \emph{The result does not depend on true IBD.}  We repeated the enumeration on the same four
+  datasets with segments called by hap-IBD.  The true graph is again the best of all 153 in every
+  dataset.  Its margin over the next graph is 6 nats (growth) and 42 nats (varying) at 100\,cM, and
+  136 and 403 nats at 1000\,cM, against 1, 65, 85 and 595 nats with true IBD.
+\end{itemize}
+
+
+\begin{figure}[tp]\centering
+% figures/search_landscape.png <- topology_selection/runs/default/landscape.png (figures/update_figures.sh)
+\includegraphics[width=\textwidth]{search_landscape}\\[2mm]
+% figures/search_margins.png <- topology_selection/runs/default/close_graphs/margins.png (figures/update_figures.sh)
+\includegraphics[width=0.6\textwidth]{search_margins}
+\caption{Search over topologies on four leaves.  (a) Every graph in the space (153, at most one
+admixture), ranked by ELBO relative to the best graph, for one subsample of each design at 100 and
+1000\,cM.  Labels refer to Fig.~\ref{fig:search-graphs}.  (b) Margin of $T_{\mathrm{true}}$ over its two
+closest rivals across subsamples of the growth design; bars are medians.}\label{fig:search}
+\end{figure}
+
+\begin{figure}[tp]\centering
+% figures/search_graphs.png <- topology_selection/runs/default/graphs.png (figures/update_figures.sh)
+\includegraphics[width=0.85\textwidth]{search_graphs}
+\caption{The graphs that come closest to the truth in the four-leaf space, with ELBO relative to the
+best graph per dataset (g/v: growth/varying design; 100/1000\,cM).  Dashed: the two source lineages of an
+admixture.}\label{fig:search-graphs}
+\end{figure}
+
+\subsection{Parameter estimation}\label{sec:parameters}
+
+The purpose of variational inference here is to integrate out the parameters, giving a score for
+each topology that does not depend on them.  The fit also gives a posterior for the parameters.
+Parameters of an incorrect topology do not have the same interpretation, so we study the estimates
+for the true topology, which was ranked first in every dataset of Section~\ref{sec:search}.  How
+well are its times, admixture fractions and effective population sizes recovered, and how does this
+depend on genome length and on the data types used?
+
+\paragraph{Design.}  We use the fits of $T_{\mathrm{true}}$ from three studies:
+\begin{itemize}
+  \item the recent and ancient admixture study (Section~\ref{sec:recent-ancient}), fitted with the
+  IBD-only, SNP-only and joint models, each with one size shared by all branches (fixed prior);
+  \item the growth and varying four-leaf designs (Section~\ref{sec:evidence}), fitted with the IBD-only
+  and joint models with branch-specific sizes (smooth prior).  The joint model was also fitted by NUTS
+  on 10 subsamples per length, as a check on Pathfinder.
+\end{itemize}
+All use true IBD and 100 subsamples per genome length from 50 to 1000\,cM.  For each parameter and
+subsample we take the posterior mean and report its relative error, $(\text{estimate}-\text{truth})/
+\text{truth}$ (Figs.~\ref{fig:parameters-recent-ancient}--\ref{fig:parameters-varying}).
+
+\paragraph{Results.}
+\begin{itemize}
+  \item \emph{The joint model recovers most parameters, and its error shrinks with genome length.}  In
+  the four-leaf designs, the event times other than the admixture time, the admixture fraction, and
+  most branch sizes are within about 10\% of the truth at 1000\,cM.  In the recent and ancient study,
+  the times of the ancient admixture, of the loop's closing merge and of the root, and the shared
+  size, converge to the truth.
+  \item \emph{SNPs alone do not fix the time scale.}  The SNP covariance depends on times and sizes only
+  through the drift lengths $(e_a-s_a)/N_a$ (Section~\ref{sec:snp}), so it determines them only up to a
+  common factor, which the prior then sets.  The SNP-only model underestimates the shared size by
+  about 25\% and most times by 20--65\% at every length, without improving as the genome grows
+  (Fig.~\ref{fig:parameters-recent-ancient}).  Neither data type alone recovers the ancient admixture
+  fraction of 0.7: SNPs alone overestimate it by 29\%, and IBD alone, which does not see the event,
+  leaves it near 0.5.
+  \item \emph{IBD sets the time scale, and adds most to recent parameters.}  In the four-leaf designs,
+  the IBD-only and joint estimates are close for recent times and the sizes of recent branches.  The
+  SNP data mainly improve the older parameters: the size of the root branch in the growth design is
+  overestimated by about 70\% from IBD alone and by about 15\% at 1000\,cM with the joint model.
+  \item \emph{Some parameters remain biased.}  These are parameters with little information in the
+  data, which the posterior shrinks towards the prior or towards neighbouring branches.  Examples
+  are the time of the recent admixture at short genome lengths, the sizes of the two short source
+  branches of $b$ in the four-leaf designs (about $-40\%$ and $+40\%$ in the varying design), and the
+  size of the branch leading to $a$ in the growth design ($-25\%$).  In the recent and ancient study at
+  1000\,cM, the joint model still underestimates the time of the loop's admixture by 30\%, the loop
+  fraction by 20\% and the time of the merge with $d$ by 12\%, and overestimates the ancient fraction
+  by 11\%.
+  \item \emph{NUTS shows the same pattern as Pathfinder} in the four-leaf designs, so these biases are
+  properties of the posterior, not of the variational approximation.
+\end{itemize}
+
+\begin{figure}[p]\centering
+% figures/parameters_recent_ancient.png <- simulation_study/admix_thru_b_plus_ancient/summary/figures/parameters_true.png (figures/update_figures.sh)
+\includegraphics[width=\textwidth]{parameters_recent_ancient}
+\caption{Parameter recovery in the recent and ancient admixture study (Section~\ref{sec:recent-ancient}),
+true IBD.  Relative error of the posterior mean of each parameter of $T_{\mathrm{true}}$, over 100
+subsamples per genome length, for the IBD-only, SNP-only and joint models with one shared effective
+population size.}\label{fig:parameters-recent-ancient}
+\end{figure}
+
+\begin{figure}[p]\centering
+% figures/parameters_growth.png <- simulation_study/four_leaf_b_admixture_growth_ne/summary/figures/parameters_true.png (figures/update_figures.sh)
+\includegraphics[width=\textwidth]{parameters_growth}
+\caption{Parameter recovery in the four-leaf growth design, true IBD, smooth prior.  Relative error of the
+posterior mean of each parameter of $T_{\mathrm{true}}$: IBD-only and joint models by Pathfinder (100
+subsamples per length) and the joint model by NUTS (10 subsamples).}\label{fig:parameters-growth}
+\end{figure}
+
+\begin{figure}[p]\centering
+% figures/parameters_varying.png <- simulation_study/four_leaf_b_admixture_varying_ne/summary/figures/parameters_true.png (figures/update_figures.sh)
+\includegraphics[width=\textwidth]{parameters_varying}
+\caption{Parameter recovery in the four-leaf varying design; as in
+Fig.~\ref{fig:parameters-growth}.}\label{fig:parameters-varying}
+\end{figure}
+
+\subsection{Calibration of posteriors}\label{sec:calibration}
+
+Section~\ref{sec:parameters} is about the posterior mean.  Here we ask whether the posterior
+standard deviation is right: over independent genomes, does the posterior of a parameter contain the
+truth as often as it claims?
+
+\paragraph{Design.}  We simulated 3200 independent blocks of 25\,cM from the growth design of
+Section~\ref{sec:evidence} and formed 40 genomes of 500\,cM and 40 of 2000\,cM that share no block.
+Each genome was fitted on $T_{\mathrm{true}}$ with the joint model, the smooth prior and true IBD, by
+Pathfinder (three starts of four paths) and, for the 2000\,cM genomes, by NUTS on the first 20.  For
+each genome and parameter we compute $z=(\text{posterior mean}-\text{truth})/\text{posterior SD}$, on
+the log scale for times and sizes and the logit scale for the admixture fraction.  A calibrated
+posterior has $\mathrm{SD}(z)$ close to 1 across genomes, and its nominal 95\% intervals contain the
+truth in 95\% of genomes.  We separate the four parameters whose posterior variance comes mostly from
+the prior (the admixture time and the sizes of $b$, $b_1$ and $b_2$) from the twelve that are
+determined by the data.
+
+\paragraph{Results.}  Table~\ref{tab:calibration} gives the summaries.
+\begin{itemize}
+  \item \emph{The posterior of the composite likelihood is close to calibrated.}  Under NUTS, which
+  samples the posterior without a variational approximation, $\mathrm{SD}(z)$ is 0.97 on the
+  data-determined parameters and coverage is 0.96.  The dependence between the IBD and SNP terms
+  that the composite likelihood ignores (Section~\ref{sec:composite}) therefore costs little.
+  \item \emph{Pathfinder is somewhat too narrow.}  Its coverage is 0.90 at both genome lengths.  On
+  the data-determined parameters at 2000\,cM, $\mathrm{SD}(z)$ is 1.20: its posterior standard
+  deviations are about 20\% too small.  The parameters most affected are the older times and the
+  sizes of the oldest branches.
+  \item \emph{Prior-dominated parameters over-cover.}  Their $\mathrm{SD}(z)$ is 0.44 under NUTS.  The
+  prior pulls their posterior means together across genomes, as expected of a correct posterior
+  evaluated at one fixed truth.
+\end{itemize}
+Two settings matter for these numbers: an L-BFGS history of 30 steps, and summarising the Pathfinder
+draws with equal weights, because the importance weights of the draws are dominated by a few draws
+in these models \citep{yao_yes_2018}.  The Pathfinder posterior is thus adequate for point estimates
+and approximate intervals; where interval width matters, NUTS on the selected topology is the
+reference.
+
+\begin{table}[tp]\centering\small
+\caption{Calibration of the posterior of $T_{\mathrm{true}}$ over independent genomes of the growth
+design (joint model, true IBD).  Coverage is that of nominal 95\% intervals, pooled over the 16
+parameters; brackets are 90\% bootstrap intervals over genomes.  A dash marks a quantity that was not
+computed.}\label{tab:calibration}
+\begin{tabular}{llcccc}\toprule
+ & & & & \multicolumn{2}{c}{$\mathrm{SD}(z)$}\\\cmidrule(l){5-6}
+genome & method & genomes & coverage & data-determined & prior-dominated\\\midrule
+500\,cM & Pathfinder & 40 & 0.90 [0.88, 0.93] & -- & --\\
+2000\,cM & Pathfinder & 40 & 0.90 [0.87, 0.92] & 1.20 & 0.73\\
+2000\,cM & NUTS & 20 & 0.96 & 0.97 & 0.44\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Application to 1000 Genomes populations}\label{sec:real}
+
+We applied the same model and the same enumeration to populations of the 1000 Genomes Project
+\citep{1000_genomes_project_consortium_global_2015}.  The populations of the Americas are a natural
+test, because their recent history is known: they descend from European, African and Native American
+sources that mixed within the last 20 generations.  We ask whether the method finds this from the
+data, with no graph supplied.
+
+\paragraph{Data.}  We used the phased high-coverage genomes on GRCh38
+\citep{byrska-bishop_high-coverage_2022} and the autosomes.  The pipeline follows the simulations
+wherever possible.
+\begin{itemize}
+  \item \emph{IBD.}  Segments were called with hap-IBD \citep{zhou_fast_2020} on every tenth marker,
+  with a minimum output length of 2\,cM, and segments separated by a gap of at most 0.6\,cM with at
+  most one discordant homozygote were merged.  We kept segments that lie within one of the 39
+  chromosome-arm regions of HapNe \citep{fournier_haplotype_2023}.  Regions where the coverage by
+  within-population segments exceeds six times the genome-wide median were masked after calling, as
+  in IBDNe \citep{browning_accurate_2015}, and every segment overlapping them was dropped.  The mask
+  removes 15.5\,cM, and the analysed genome is 3456\,cM.  Segments were counted in 20 length bins from 2 to 25\,cM.
+  \item \emph{SNPs.}  Markers were pruned for linkage disequilibrium ($r^2<0.25$) and filtered as in
+  the simulations (mean frequency across the four populations between 0.05 and 0.95), leaving about
+  320{,}000 SNPs.  The covariance $\hat\Sigma$ of $\hat w$ is a jackknife over 713 blocks of 5\,cM.
+\end{itemize}
+
+\paragraph{Design.}  A dataset is four populations.  Each of the three datasets takes one admixed
+population of the Americas, Mexican ancestry in Los Angeles (MXL), Peruvians in Lima (PEL) or Puerto
+Ricans (PUR), together with Yoruba (YRI), Iberians (IBS) and Han Chinese (CHB).  CHB stands in for
+the Native American source, which has no unadmixed sample in the panel and is closer to East Asians
+than to the other two.  Each population has 64 to 108 diploid samples.  For each dataset we fitted every graph on its four populations with at most two
+admixtures, excluding bubbles and basal admixtures: 2526 graphs, of which 15 are trees, 138 have
+one admixture and 2373 have two.  Fits used the joint model with the smooth prior and the priors of
+Section~\ref{sec:priors}, and Pathfinder with three starts of one path.  The 40 best graphs of each
+dataset were then refitted from twelve more starts.
+
+\paragraph{Results.}
+\begin{itemize}
+  \item \emph{Two admixtures are needed in every dataset.}  The best graph with two admixtures is
+  1317 to 1701 nats above the best with one, and 2753 to 4923 nats above the best tree
+  (Table~\ref{tab:real}).
+  \item \emph{The three datasets select the same graph, and it is the known history}
+  (Fig.~\ref{fig:real}).  Once the admixed population of each dataset is given the same name, the
+  three best graphs are identical.  The admixed population is a recent mixture of a sister lineage of
+  IBS and a second source, which is itself a mixture of a sister of YRI and a sister of CHB.  The
+  estimated European share is largest in PUR (77\%), then MXL (60\%) and PEL (43\%); the African
+  share is 13\%, 4\% and 3\%; and the share from the CHB-related lineage is 10\%, 35\% and 54\%
+  (Table~\ref{tab:real-fractions}).  This ordering agrees with what is known of these populations.
+  The recent admixture is dated to 11 generations in PUR and 15 in MXL, as expected for mixing within
+  the last five centuries, but to 71 in PEL, which is too old.
+  \item \emph{The next graphs are either much worse or the same history.}  The margins over the next
+  graph are 86 (MXL), 114 (PEL) and 44 nats (PUR).  In the PUR dataset the second and third graphs
+  (44 and 51 nats below the best) are the same three-way mixture with the three sources combined in
+  another order, and they give the same shares (77\%, 13\%, 10\%); the first graph with a different
+  set of sources is 605 nats below the best.  The data therefore identify the three sources of PUR
+  and their shares, and less firmly which two of them mixed first.
+  \item \emph{The fractions are precisely estimated.}  The posterior standard deviations of the
+  shares are 0.1 to 0.3 percentage points (Table~\ref{tab:real-fractions}).  They describe one mode of
+  one graph.  As a check that does not rely on the posterior approximation, we refitted the graph with
+  each chromosome left out in turn; the jackknife standard errors of the shares are 0.1 to 0.5
+  points, one to two times the posterior ones, and no share moves by more than 0.3 points over the
+  22 fits.
+  \item \emph{Event times have narrow intervals, and the waits are far from independent.}  The
+  waits $\tau_e$ are independent in the prior but not in the posterior
+  (Section~\ref{sec:graph}).  We sampled the posterior of the best graph of each dataset with NUTS
+  (Table~\ref{tab:real-times}).  Of the 21 pairs of waits, 11 (MXL), 13 (PEL) and 7 (PUR) have a
+  correlation above 0.3 in absolute value, and the range is $-0.97$ to $+0.93$.  The signs follow the
+  graph.  Two waits in sequence are negatively correlated, because the data fix their sum: the wait
+  to the recent admixture and the wait from it to the merge with IBS have correlation $-0.87$ in
+  MXL and $-0.97$ in PEL.  Two waits that start at the same event and end at merges of similar age
+  are positively correlated ($+0.93$ for the merges with YRI and with CHB in MXL and PEL).  The time
+  of an event is therefore known better than the waits that make it up.  Its posterior standard
+  deviation is 0.4 to 9 generations.  If the waits were drawn independently from their marginal
+  posteriors it would be up to 4.5 (MXL), 6.7 (PEL) and 1.8 (PUR) times larger.  We report the
+  interval of the event time $h_e$ from the joint draws, and not intervals of the waits.  Two
+  cautions apply.  The Pathfinder draws used for the ELBO give standard deviations 1.1 to 3.3 times
+  smaller than NUTS for 20 of the 21 event times, so its intervals should not be used.  And NUTS
+  reached its maximum tree depth in nearly every iteration, with $\hat R\le1.024$ and at least 197
+  effective draws per parameter; it was started at the best Pathfinder fit and describes that mode
+  only.  These intervals are uncertainty within the model, and do not cover the errors in the time
+  scale described below.
+  \item \emph{ADMIXTURE gives the same shares for two of the three populations.}  We ran ADMIXTURE
+  \citep{alexander_fast_2009} on the same individuals and the same markers, with three components
+  (Table~\ref{tab:real-admixture}).  With the reference populations fixed as the three components,
+  the mean shares of MXL and PUR are within 3 percentage points of those of the graph.  Those of PEL
+  are not: ADMIXTURE gives 27\% for the IBS component and 71\% for the CHB component, the graph 43\%
+  and 54\%.  PEL is also the dataset in which the graph dates the recent admixture too early.  Without
+  fixed references ADMIXTURE finds the same three components, and the shares change by less than
+  0.5 points.  With four components, the fourth is carried by the admixed population alone and the
+  CHB component almost disappears from it (0.4\% to 1.1\%).  This agrees with the graph, in which the
+  third source is a sister lineage of CHB and not CHB itself.  The two methods measure different
+  things: ADMIXTURE gives a share to each individual and the shares differ between individuals by 2
+  to 14 points (SD), whereas the graph gives one share to the population.
+\end{itemize}
+
+\paragraph{What these fits do not show.}  The graph and the admixture fractions are the reliable part
+of this analysis.  The time scale and the sizes are not.
+\begin{itemize}
+  \item \emph{Deep times and sizes are not credible.}  The roots are placed 394 to 410 generations
+  ago, far too recently for a split between African and non-African populations, and the sizes of
+  the branches leading to the reference populations run from $5\times10^5$ to $8\times10^6$.  The waiting-time prior, with a mean of 100
+  generations per event, was chosen for the simulations and is not appropriate here.  The model
+  itself is another possible cause: the size is constant along each branch
+  (Section~\ref{sec:graph}), whereas human populations have grown roughly exponentially in the
+  recent past \citep{browning_accurate_2015}.  The branch of a sampled population spans this growth,
+  and a single size cannot describe both its recent and its older part.
+
+  \item \emph{The margins overstate the evidence.}  The IBD counts vary between blocks of the genome
+  3 to 7 times more than Poisson counts, mostly in the segments of 2 to 3\,cM
+  (Appendix~\ref{sec:app-dependence}, Table~\ref{tab:power}).  With the IBD likelihood raised to
+  the power that corrects for this (eq.~\ref{eq:power}; 0.29, 0.14 and 0.38), the best graph of each
+  dataset is unchanged and no admixture fraction moves by more than 0.7 points, but the margins over
+  the next graph fall from 86, 114 and 44 nats to 26, 20 and 13.  The power does not repair the time
+  scale.
+
+  \item \emph{The order of the oldest merges is not a result.}  In the best graphs YRI and CHB
+  merge first and IBS joins them at the root (Fig.~\ref{fig:real}).  Without a graph, IBS and CHB
+  are the closest pair of the three reference populations by every measure
+  (Table~\ref{tab:similarity}, Fig.~\ref{fig:reference-pca}): $F_{ST}$ is 0.097 between them, against
+  0.123 for YRI and IBS and 0.152 for YRI and CHB; they share 99 IBD segments, against 3 and 4; and
+  the first principal component separates YRI from both.  The graphs do not contradict this, for
+  two reasons.  First, the SNP likelihood cannot place the root.  The double-centred covariance is a
+  function of the $f_2$ distances between populations, and these are the same wherever the root is
+  put on the graph.  Second, the two oldest merges are 3 to 6 generations apart (394 and 399
+  generations in the MXL dataset), so the three lineages join in what is effectively one event.  The
+  order within it is decided by the IBD term under a constant size per branch.  The same admixture
+  with IBS and CHB merging first has a higher IBD log-likelihood, by 48 to 231, but an SNP
+  log-likelihood about 850 lower, and its ELBO is 627 to 756 nats below the best graph.  We
+  attribute this to where drift can be placed.  The sampled populations need large sizes to explain
+  how little IBD they share within themselves, so the drift between them has to sit on short old
+  branches of small size.  In the selected order, the drift that separates IBS from the other two
+  sits on the branch above the merge of YRI and CHB, which no lineage of IBS passes through.  With
+  IBS and CHB merging first, it has to sit on the lineage of IBS itself, where a small size
+  predicts more IBD within IBS than is observed.  The order of the oldest merges is therefore a
+  consequence of the constant sizes, not evidence about these populations.
+
+  \item \emph{Two admixtures is the limit of the space.}  The enumeration stops at two admixtures.
+  Adding admixtures one at a time raises the ELBO further, up to five or six admixtures, but the
+  graphs selected in this way disagree between the datasets and between starting points, and we do
+  not regard them as valid (Appendix~\ref{sec:greedy}).  Graphs outside the 40 best of each dataset
+  were fitted from three starts only.
+\end{itemize}
+
+\begin{table}[tp]\centering\small
+\caption{Topology selection on 1000 Genomes populations.  ELBO of the best graph with 0, 1 and 2
+admixtures, relative to the best graph of the dataset, and the margin of the best graph over the next
+one, in nats.  All best graphs have two admixtures.}\label{tab:real}
+\begin{tabular}{lrrrr}\toprule
+populations & best tree & best with 1 admixture & best with 2 & margin over next graph\\\midrule
+YRI, IBS, CHB, MXL & $-2753$ & $-1340$ & 0 & 86\\
+YRI, IBS, CHB, PEL & $-4923$ & $-1701$ & 0 & 114\\
+YRI, IBS, CHB, PUR & $-3548$ & $-1317$ & 0 & 44\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[tp]\centering\footnotesize
+\caption{Posterior of the event times of the best graph, in generations, from NUTS (4 chains of 1000
+draws).  For each dataset: posterior mean and 95\% interval of the event time, its standard
+deviation, and in brackets the standard deviation it would have if the waits were independent with
+the same marginal posteriors.  X is the admixed population of the dataset and S its second source.
+Times quoted in the text are from the Pathfinder fits and differ from these means by a few generations.}\label{tab:real-times}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{l rr rr rr}\toprule
+ & \multicolumn{2}{c}{MXL} & \multicolumn{2}{c}{PEL} & \multicolumn{2}{c}{PUR}\\
+ \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+event & time & SD & time & SD & time & SD\\\midrule
+admixture forming X & 14 (9--20) & 3.0 [3.0] & 68 (50--79) & 7.8 [7.8] & 10.6 (9.9--11.2) & 0.4 [0.4]\\
+source of X joins IBS & 68 (65--71) & 1.7 [4.6] & 79 (75--83) & 2.0 [10.9] & 62 (60--64) & 1.2 [1.3]\\
+admixture forming S & 190 (182--198) & 4.0 [6.4] & 179 (173--186) & 3.2 [10.1] & 17.7 (16.8--18.6) & 0.5 [0.8]\\
+source of S joins YRI & 205 (201--208) & 1.8 [8.0] & 204 (201--207) & 1.6 [10.8] & 210 (207--214) & 1.8 [2.0]\\
+source of S joins CHB & 249 (244--255) & 2.7 [8.5] & 246 (242--251) & 2.3 [11.1] & 249 (243--255) & 3.1 [3.2]\\
+YRI and CHB lineages merge & 399 (382--416) & 8.8 [13.9] & 410 (393--426) & 8.4 [15.0] & 386 (370--404) & 8.8 [11.8]\\
+root & 405 (391--419) & 7.1 [14.1] & 414 (399--428) & 7.1 [15.2] & 394 (380--409) & 7.4 [12.5]\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[tp]\centering\small
+\caption{The three reference populations without a graph.  $F_{ST}$: Hudson's estimator on the
+319{,}170 markers that pass the filters for these three populations, with a jackknife standard error
+over chromosomes.  IBD: segments of 2 to 25\,cM between the two populations, and their number per
+1000 pairs of haplotypes.  PCA: distance between the population means on the first two principal
+components of the 318 individuals, each component scaled by the square root of its eigenvalue.}\label{tab:similarity}
+\begin{tabular}{lcrrc}\toprule
+pair & $F_{ST}$ (SE) & IBD segments & per 1000 pairs & PCA distance\\\midrule
+IBS, CHB & 0.0974 (0.0008) & 99 & 2.25 & 0.59\\
+YRI, IBS & 0.1230 (0.0006) & 3 & 0.06 & 0.73\\
+YRI, CHB & 0.1521 (0.0006) & 4 & 0.09 & 0.80\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tp]\centering
+% figures/real_reference_pca.png <- real_data/runs/default/similarity/pca.png (figures/update_figures.sh)
+\includegraphics[width=0.55\textwidth]{real_reference_pca}
+\caption{Principal components of the 318 individuals of the three reference populations, on the
+LD-pruned markers.  The first component separates YRI from IBS and CHB; the second separates IBS
+from CHB.}\label{fig:reference-pca}
+\end{figure}
+
+\begin{table}[tp]\centering\small
+\caption{Admixture fractions of the best graph of each dataset (Fig.~\ref{fig:real}), with their
+uncertainty.  The first three rows of a dataset are the shares of the admixed population from the
+source lineage that is sister to the named population; they sum to one.  The fourth is the fraction
+of the second admixture: the share of the non-European source that comes from the sister of YRI.
+Posterior mean and SD are from the 1000 draws of the Pathfinder path with the best ELBO.  The
+jackknife SE is over 22 refits, each leaving out one chromosome.}\label{tab:real-fractions}
+\begin{tabular}{llrrr}\toprule
+population & share & mean & SD & jackknife SE\\\midrule
+MXL & sister of IBS & 0.605 & 0.0022 & 0.0032\\
+ & sister of YRI & 0.044 & 0.0008 & 0.0015\\
+ & sister of CHB & 0.351 & 0.0020 & 0.0035\\
+ & second source: from sister of YRI & 0.111 & 0.0019 & 0.0040\\\addlinespace
+PEL & sister of IBS & 0.428 & 0.0030 & 0.0047\\
+ & sister of YRI & 0.035 & 0.0012 & 0.0013\\
+ & sister of CHB & 0.537 & 0.0027 & 0.0045\\
+ & second source: from sister of YRI & 0.061 & 0.0020 & 0.0022\\\addlinespace
+PUR & sister of IBS & 0.772 & 0.0015 & 0.0029\\
+ & sister of YRI & 0.132 & 0.0010 & 0.0021\\
+ & sister of CHB & 0.096 & 0.0010 & 0.0022\\
+ & second source: from sister of YRI & 0.578 & 0.0028 & 0.0073\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[tp]\centering\small
+\caption{Shares of the admixed population in the best graph and in ADMIXTURE, on the same individuals
+and markers.  Graph: posterior mean of Table~\ref{tab:real-fractions}; the posterior SDs are at most
+0.003.  ADMIXTURE: mean over the individuals of the population, with the SD between individuals in
+parentheses.  Supervised: three components fixed to the reference populations.  Unsupervised: a
+component is named after the reference population that is made of it; ``other'' is the fourth
+component, which no reference population carries.}\label{tab:real-admixture}
+\begin{tabular}{llrrrr}\toprule
+ & & & \multicolumn{3}{c}{ADMIXTURE}\\\cmidrule(lr){4-6}
+population & component & graph & supervised, $K=3$ & $K=3$ & $K=4$\\\midrule
+MXL & IBS & 0.605 & 0.631 (0.129) & 0.628 (0.128) & 0.395 (0.218)\\
+ & YRI & 0.044 & 0.027 (0.019) & 0.029 (0.019) & 0.021 (0.019)\\
+ & CHB & 0.351 & 0.342 (0.134) & 0.343 (0.134) & 0.004 (0.013)\\
+ & other & & & & 0.580 (0.228)\\\addlinespace
+PEL & IBS & 0.428 & 0.273 (0.118) & 0.275 (0.117) & 0.160 (0.130)\\
+ & YRI & 0.035 & 0.018 (0.052) & 0.019 (0.053) & 0.024 (0.059)\\
+ & CHB & 0.537 & 0.709 (0.136) & 0.706 (0.135) & 0.011 (0.044)\\
+ & other & & & & 0.805 (0.162)\\\addlinespace
+PUR & IBS & 0.772 & 0.787 (0.101) & 0.783 (0.101) & 0.223 (0.158)\\
+ & YRI & 0.132 & 0.128 (0.100) & 0.131 (0.100) & 0.072 (0.104)\\
+ & CHB & 0.096 & 0.085 (0.024) & 0.086 (0.024) & 0.011 (0.011)\\
+ & other & & & & 0.693 (0.166)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tp]\centering
+% figures/real_best_graphs.png <- real_data/runs/default/best_graphs.png (figures/update_figures.sh)
+\includegraphics[width=\textwidth]{real_best_graphs}
+\caption{The best graph of each 1000 Genomes dataset, among 2526 graphs with at most two admixtures.
+The three graphs are the same graph, drawn with the same order of populations and of events, so the
+panels differ only in their numbers.  Solid lines are the backbone: the tree that is left when every
+admixture keeps only its larger source (larger on average over the three datasets).  A diamond is an
+admixture, labelled with its estimated time in generations.  A dashed line is a source that is not on
+the backbone, from its admixture to the lineage it is sister to, labelled with its share of the
+lineage it enters; the share of the backbone source is the remainder.  The lower diamond is the
+admixed population (in bold); the upper one is its second source, whose two shares are of that
+source, not of the sampled population.  Grey numbers are the estimated times of the merges.  Events
+are drawn in the order of their estimated times, averaged over the three datasets, and heights are
+not to scale.  Above each graph: the ELBO of the next graph relative to it.}\label{fig:real}
+\end{figure}

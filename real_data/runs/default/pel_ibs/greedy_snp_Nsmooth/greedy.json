@@ -1,0 +1,182 @@
+{
+ "dataset": "pel_ibs",
+ "leaves": [
+  "YRI",
+  "IBS",
+  "CHB",
+  "PEL"
+ ],
+ "model": "snp_Nsmooth",
+ "start": "tree",
+ "steps": [
+  {
+   "n_admix": 0,
+   "candidates": 15,
+   "key": "(((CHB,PEL),IBS),YRI)",
+   "elbo": -348.7330104569659,
+   "next": -354.0743309302664,
+   "gain": null,
+   "accepted": true
+  },
+  {
+   "n_admix": 1,
+   "candidates": 14,
+   "key": "((((PEL,[IBS]1),CHB),[IBS]2),YRI)",
+   "elbo": -9.62294379272763,
+   "next": -30.52024717919897,
+   "gain": 339.1100666642383,
+   "accepted": true
+  },
+  {
+   "n_admix": 2,
+   "candidates": 34,
+   "key": "((([((PEL,[IBS]1),CHB)]1,[IBS]2),[((PEL,[IBS]1),CHB)]2),YRI)",
+   "elbo": -17.422365591688134,
+   "next": -20.331278843514056,
+   "gain": -7.799421798960504,
+   "accepted": false
+  }
+ ],
+ "selected": {
+  "key": "((((PEL,[IBS]1),CHB),[IBS]2),YRI)",
+  "n_admix": 1,
+  "record": {
+   "leaves": [
+    "YRI",
+    "IBS",
+    "CHB",
+    "PEL"
+   ],
+   "events": [
+    [
+     "IBS_admix",
+     "admix",
+     [
+      "IBS"
+     ],
+     [
+      "IBS1",
+      "IBS2"
+     ]
+    ],
+    [
+     "IBSPEL",
+     "merge",
+     [
+      "IBS2",
+      "PEL"
+     ],
+     [
+      "IBSPEL"
+     ]
+    ],
+    [
+     "IBSCHBPEL",
+     "merge",
+     [
+      "IBSPEL",
+      "CHB"
+     ],
+     [
+      "IBSCHBPEL"
+     ]
+    ],
+    [
+     "IBSCHBPEL_3",
+     "merge",
+     [
+      "IBS1",
+      "IBSCHBPEL"
+     ],
+     [
+      "IBSCHBPEL_3"
+     ]
+    ],
+    [
+     "root",
+     "merge",
+     [
+      "IBSCHBPEL_3",
+      "YRI"
+     ],
+     [
+      "root"
+     ]
+    ]
+   ]
+  },
+  "events": [
+   "IBS_admix",
+   "IBSPEL",
+   "IBSCHBPEL",
+   "IBSCHBPEL_3",
+   "root"
+  ],
+  "branches": [
+   "YRI",
+   "IBS",
+   "CHB",
+   "PEL",
+   "IBS1",
+   "IBS2",
+   "IBSPEL",
+   "IBSCHBPEL",
+   "IBSCHBPEL_3",
+   "root"
+  ],
+  "admixtures": [
+   "IBS_admix"
+  ],
+  "elbo": -9.62294379272763,
+  "mean": {
+   "cumulative_times": [
+    59.05210636499055,
+    102.54956068366617,
+    340.02447530324287,
+    773.8154389015662,
+    889.9371131851751
+   ],
+   "admixture_fractions": [
+    0.6372079080096489
+   ],
+   "Ne": [
+    5177.050789819214,
+    5255.469246968101,
+    5458.173957840205,
+    5596.635389280893,
+    5121.322317466559,
+    5481.952734588579,
+    5479.449358189997,
+    5434.784420309154,
+    5255.397370862289,
+    5245.688883551897
+   ],
+   "lp_snp": 36.88454877317237,
+   "chi2_snp": 15.313986677487351
+  },
+  "sd": {
+   "cumulative_times": [
+    11.160816295213031,
+    22.59810960770249,
+    92.68110012265963,
+    202.39855473140088,
+    240.9920597690073
+   ],
+   "admixture_fractions": [
+    0.012282287145369575
+   ],
+   "Ne": [
+    1415.7701449787437,
+    1448.2039295643967,
+    1483.8701882828607,
+    1516.7480789586891,
+    1435.8165575751152,
+    1468.656290914565,
+    1466.3845024182262,
+    1463.0828443526434,
+    1428.8587776582335,
+    1425.0829004395684
+   ]
+  }
+ }
+}

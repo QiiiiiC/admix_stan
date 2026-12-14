@@ -66,6 +66,7 @@ file includes; `stan/README.md` explains the data structure and the likelihood.
 | `ibd_Nvarying_poisson`, `snp_Nvarying`, `mixed_Nvarying_poisson` | IBD / SNP / both | independent log-normal per branch around (`mu_log`, `sigma_log`) |
 | `ibd_Nsmooth_poisson`, `snp_Nsmooth`, `mixed_Nsmooth_poisson` | IBD / SNP / both | log-Ne random walk along the flow (`tau`) |
 | `mixed_Nsmooth_poisson_separate` | both | separate random walks for the IBD and SNP terms |
+| `mixed_Nsmooth_poisson_power` | both | as `mixed_Nsmooth_poisson`, each IBD length bin's log-likelihood times `obs["ibd_power"]` |
 
 - **IBD**: Poisson counts of segments per length bin and leaf pair; mean = expected
   segments per pair per cM × genome cM × haplotype pairs.

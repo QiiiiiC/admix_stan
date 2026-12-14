@@ -1,0 +1,379 @@
+% !TEX root = ../main.tex
+\section{Model}\label{sec:model}
+This section gives the model for IBD segments and for the allele-frequency covariance, and how the
+two are combined in a composite likelihood.  The data are $D=(m,\hat w)$: the counts $m$ of IBD
+segments by length and population pair (Section~\ref{sec:ibd}), and the vector $\hat w$ of
+allele-frequency covariances between populations (Section~\ref{sec:snp}).  The likelihood is
+$p(D\mid T,\theta)$, where the topology $T$ and the parameters $\theta$ together define a
+Wright--Fisher population history and the coalescent process that generates the data.
+
+\subsection{Topology and parameters}\label{sec:graph}
+
+We write an admixture graph as $G=(T,\theta)$: a topology $T$ and the parameters $\theta$ associated
+with it.  The topology is a directed acyclic graph whose leaves are the sampled populations and whose
+internal nodes are merge or admixture events.  The parameters are the event times, the admixture
+fractions and the effective population sizes.  Fig.~\ref{fig:topology} shows an example.
+
+\paragraph{Topology.}  A topology on $L$ sampled populations (leaves) is a set of \emph{branches}
+(populations) and \emph{events}.  We describe events going back in time, as the coalescent does.
+There are two kinds:
+\begin{itemize}
+  \item a \emph{merge} joins branches $x$ and $y$ into a parent branch $z$ (forwards in time, population
+  $z$ splits into $x$ and $y$);
+  \item an \emph{admixture} splits branch $x$ into two source branches $y$ and $z$ (forwards in time,
+  populations $y$ and $z$ mix to form the new population $x$).
+\end{itemize}
+An admixture is symmetric in its two sources: both end at the event, and $x$ is a new branch.  A
+source that also has unadmixed descendants is represented by a merge above the admixture, as for
+$b_1$ and $a$ in Fig.~\ref{fig:topology}.  Each branch is created by one event, or is a leaf, and is
+consumed by one event, or is the root.  An event must come after the events that create its inputs.
+This partial order is all the topology says about time.
+
+\paragraph{Parameters.}  Given $T$, the parameters $\theta$ are:
+\begin{itemize}
+  \item a waiting time $\tau_e>0$ for each event $e$, in generations after the latest of the events
+  $\mathrm{pred}(e)$ that create its inputs, so its height (time before the present) is
+  \begin{equation}
+    h_e=\max_{e'\in\mathrm{pred}(e)}h_{e'}+\tau_e ,
+  \end{equation}
+  with the maximum taken as zero if all inputs are leaves.  Branch $a$ spans $[s_a,e_a]$, from the
+  height of the event that creates it (zero for a leaf) to the height of the event that consumes it;
+  \item an admixture fraction $f_e\in(0,1)$ for each admixture event $e$: the share of $x$'s ancestry
+  that comes from source $y$, the remaining $1-f_e$ coming from $z$;
+  \item a haploid effective population size $N_a$ for each branch $a$, constant along the branch.
+\end{itemize}
+The dimension of $\theta$ depends on $T$ through the numbers of events, admixtures and branches.
+
+\paragraph{Uncertainty of an event time.}  The parameters are the waiting times, and their priors
+are independent (Section~\ref{sec:priors}).  Their posteriors are not.  The data constrain the
+heights, which are sums of waiting times, so a longer wait before one event is compensated by a
+shorter wait before the next, and the waiting times on a path are correlated.  The uncertainty of a
+height therefore cannot be assembled from the separate uncertainties of its waiting times.  We
+compute it from the joint posterior: every posterior draw of $\theta$ gives a value of every $h_e$
+through the recursion above, and the mean, standard deviation and 95\% interval of $h_e$ are those
+of these values.  The same holds for any function of the heights, such as the length $e_a-s_a$ of a
+branch.  Section~\ref{sec:real} compares these intervals with what independent waiting times would
+give.
+
+\begin{figure}[t]\centering
+\begin{minipage}[c]{0.54\textwidth}\centering
+\begin{tikzpicture}[x=0.74cm,y=1.3cm,
+    br/.style={line width=0.9pt, line cap=round},
+    ev/.style={circle, draw, fill=white, inner sep=1pt, minimum size=4.4mm, font=\scriptsize},
+    bl/.style={font=\small, inner sep=2.5pt},
+    fr/.style={font=\scriptsize, inner sep=3pt},
+    wt/.style={<->, >=stealth, line width=0.4pt}]
+  % coordinates
+  \coordinate (a) at (0,0);   \coordinate (b) at (2.2,0);
+  \coordinate (c) at (4.4,0); \coordinate (d) at (6.6,0);
+  \coordinate (e1) at (2.2,1.0); \coordinate (e2) at (1.0,2.4);
+  \coordinate (e3) at (3.5,1.8); \coordinate (e4) at (4.9,3.0);
+  \coordinate (e5) at (2.9,4.1);
+  % event heights
+  \foreach \h/\k in {1.0/1, 1.8/3, 2.4/2, 3.0/4, 4.1/5}
+    {\draw[densely dotted, black!35] (-0.9,\h) -- (7.1,\h); \node[left, font=\scriptsize] at (-0.9,\h) {$h_\k$};}
+  \draw[->, >=stealth] (-0.9,0) -- (-0.9,4.8);
+  \node[left, font=\scriptsize] at (-0.9,0) {$0$};
+  \node[rotate=90, font=\scriptsize] at (-2.0,2.4) {generations before present};
+  % branches
+  \draw[br] (a) -- node[bl, left, pos=0.2] {$a$} (e2);
+  \draw[br] (b) -- node[bl, right, pos=0.4] {$b$} (e1);
+  \draw[br] (e1) -- node[bl, right, pos=0.62] {$b_1$} node[fr, left, pos=0.3] {$f$} (e2);
+  \draw[br] (e1) -- node[bl, below right, pos=0.72] {$b_2$} node[fr, below right, pos=0.2] {$1{-}f$} (e3);
+  \draw[br] (c) -- node[bl, right, pos=0.4] {$c$} (e3);
+  \draw[br] (e3) -- node[bl, above left, pos=0.5] {$cb$} (e4);
+  \draw[br] (d) -- node[bl, right, pos=0.4] {$d$} (e4);
+  \draw[br] (e2) -- node[bl, above left] {$ab$} (e5);
+  \draw[br] (e4) -- node[bl, above right] {$cbd$} (e5);
+  \draw[br] (e5) -- node[bl, right, pos=0.75] {root} (2.9,4.75);
+  % events and leaves
+  \foreach \k in {1,...,5} \node[ev] at (e\k) {\k};
+  \foreach \q in {a,b,c,d} \node[below, font=\small] at (\q) {$\q$};
+  % waiting times
+  \draw[wt] (7.5,0) -- node[right, font=\scriptsize] {$\tau_1$} (7.5,1.0);
+  \draw[wt] (7.5,1.0) -- node[right, font=\scriptsize] {$\tau_3$} (7.5,1.8);
+  \draw[wt] (7.5,1.8) -- node[right, font=\scriptsize] {$\tau_4$} (7.5,3.0);
+  \draw[wt] (7.5,3.0) -- node[right, font=\scriptsize] {$\tau_5$} (7.5,4.1);
+  \draw[wt] (8.3,1.0) -- node[right, font=\scriptsize] {$\tau_2$} (8.3,2.4);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.45\textwidth}\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}cllc@{}}\toprule
+event & what happens & kind & follows\\\midrule
+1 & $b\to b_1\,(f),\ b_2\,(1-f)$ & admixture & --\\
+2 & $a+b_1\to ab$ & merge & 1\\
+3 & $b_2+c\to cb$ & merge & 1\\
+4 & $cb+d\to cbd$ & merge & 3\\
+5 & $ab+cbd\to\mathrm{root}$ & merge & 2, 4\\\bottomrule
+\end{tabular}
+\end{minipage}
+\caption{An admixture graph and its description as a list of events: the four-leaf topology used in
+Section~\ref{sec:evidence}.  Left: time runs upwards from the present.  Population $b$ is a mixture
+of $b_1$, a sister of $a$, and $b_2$, a sister of $c$.  Each event $e$ has a height $h_e$, which is
+its waiting time $\tau_e$ above the latest event it must follow.  Right: the same topology as events
+going back in time.  The topology fixes only the partial order in the last column: events 2 and 3
+both follow event 1, in either order.}
+\label{fig:topology}
+\end{figure}
+
+\subsection{Coalescent quantities in one sweep}\label{sec:sweep}
+
+Both likelihoods below depend on the graph through two sets of probabilities, which are computed
+together in one pass over the events:
+\begin{itemize}
+  \item for each pair of leaves $(i,j)$ and each branch $a$, the probability that the lineages of a
+  haplotype from $i$ and a haplotype from $j$ both reach the start of $a$, without having coalesced
+  before.  This is all the IBD likelihood needs from the graph, since two lineages can coalesce only
+  when they are in the same branch (Section~\ref{sec:ibd});
+  \item for each leaf $i$ and each branch $a$, the probability $r_{ai}$ that the lineage of a
+  haplotype from $i$ passes through $a$.  This is all the SNP likelihood needs
+  (Section~\ref{sec:snp}).  We write $r_{a\cdot}=(r_{a1},\dots,r_{aL})$ for the vector over leaves.
+\end{itemize}
+
+Specifically, we follow two lineages backwards in time and track, for every pair of branches
+$(x,y)$, an $L\times L$ matrix $Q_{xy}$.  Its entry $Q_{xy}(i,j)$ is the probability that the lineage
+from leaf $i$ is in branch $x$ and the lineage from leaf $j$ is in branch $y$, and that they have not
+coalesced.  For $i=j$ the two lineages are two different haplotypes of the same population.  For
+$x\neq y$ the lineages are in different populations and cannot coalesce while they stay there.  For
+$x=y$, $Q_{xx}(i,j)$ is the
+probability at the start time $s_x$ of the branch, and the pair then stays uncoalesced to the end time $e_x$ of
+the branch with probability
+\begin{equation}\label{eq:survival}
+  \sigma_x=e^{-(e_x-s_x)/N_x},
+\end{equation}
+since two lineages in a population of haploid size $N_x$ coalesce at rate $1/N_x$ per generation.
+Times and sizes enter the sweep only through these survival probabilities.
+
+Algorithm~\ref{alg:sweep} gives the computation.  It visits the events once, in any order consistent
+with the partial order.  Each event removes the branches it consumes and adds the branches it
+creates, and updates only the matrices that involve them.
+
+\begin{algorithm}[t]
+\caption{Backward sweep over the events of a topology}\label{alg:sweep}
+\begin{algorithmic}[1]
+\Require events of $T$ in an order consistent with the partial order; survival probabilities
+$\sigma_a$ (eq.~\ref{eq:survival}); admixture fractions
+\State \textbf{start:} for all leaves $i,j$, set $Q_{ij}(i,j)=1$ and every other entry to zero; set $r_{ii}=1$ and $r_{ij}=0$ for $j\neq i$
+\For{each event, going back in time}
+  \If{it is a merge $x,y\to z$}
+    \State $Q_{zz}=\sigma_x\,Q_{xx}+\sigma_y\,Q_{yy}+Q_{xy}+Q_{yx}$
+        \Comment{pairs surviving $x$ or $y$, and pairs meeting in $z$}
+    \State $Q_{zw}=Q_{xw}+Q_{yw}$ and $Q_{wz}=Q_{wx}+Q_{wy}$ for every other open branch $w$
+    \State $r_{z\cdot}=r_{x\cdot}+r_{y\cdot}$
+  \Else\ it is an admixture $x\to y,z$ with fraction $f$
+    \State $S=\sigma_x\,Q_{xx}$ \Comment{pairs surviving $x$}
+    \State $Q_{yy}=f^2S$,\quad $Q_{zz}=(1-f)^2S$,\quad $Q_{yz}=Q_{zy}=f(1-f)\,S$
+    \State $Q_{yw}=f\,Q_{xw}$,\quad $Q_{zw}=(1-f)\,Q_{xw}$, and the same for $Q_{wy}$, $Q_{wz}$, for every other open branch $w$
+    \State $r_{y\cdot}=f\,r_{x\cdot}$,\quad $r_{z\cdot}=(1-f)\,r_{x\cdot}$
+  \EndIf
+\EndFor
+\Ensure $Q_{aa}$ and $r_{a\cdot}$ for every branch $a$
+\end{algorithmic}
+\end{algorithm}
+
+A branch is \emph{open} if it has been created and not yet consumed by the events visited so far.
+At the start the open branches are the leaf branches. At
+a merge where $x$ and $y$ merge to $z$ backwards in time, a pair can arrive in $z$ in three ways: both lineages were in $x$ and did not coalesce
+there, both were in $y$ and did not coalesce there, or one was in each.  At an admixture where $x$ splits into $y$ and $z$ with fraction $f$ backwards in time, each
+lineage that reaches the end of $x$ independently continues into $y$ with probability $f$ and into
+$z$ with probability $1-f$.  The single-lineage probabilities $r_{a\cdot}$ follow the same rules
+without coalescence: a lineage is certain to reach the end of any branch it enters, so a merge adds
+the vectors of the two branches it consumes, and an admixture splits the vector of $x$ in
+proportions $f$ and $1-f$.  After the last event, every branch $a$ has its matrix $Q_{aa}$: entry
+$Q_{aa}(i,j)$ is the probability that the lineages from $i$ and $j$ are both in $a$ at its start
+$s_a$, uncoalesced. 
+
+\subsection{IBD segments}\label{sec:ibd}
+
+We follow the coalescent treatment of IBD segment lengths of \citet{palamara_length_2012}.
+
+\paragraph{A uniformly sampled site.}  Consider a pair of haplotypes that enters branch $a$ together
+and uncoalesced at time $s_a$, and a site drawn uniformly along the genome.  The pair coalesces in $a$
+at rate $1/N_a$, so the coalescence time $t$ at the site has density
+\begin{equation}
+  w_a(t)=N_a^{-1}e^{-(t-s_a)/N_a},\qquad s_a\le t\le e_a .
+\end{equation}
+This integrates to $1-\sigma_a$, the probability that the pair coalesces in $a$, with $\sigma_a$
+the survival probability of eq.~\eqref{eq:survival}.  The remaining probability $\sigma_a$, that the
+pair reaches $e_a$ uncoalesced, is passed to the parent branches by the sweep of
+Section~\ref{sec:sweep}.  Given $t$, the
+two haplotypes are separated by $2t$ meioses, whose recombinations form a Poisson process of rate $2t$
+per Morgan, that is $t/50$ per cM, along the genome.  The IBD segment covering the site runs from the
+nearest breakpoint on its left to the nearest on its right.  If $t$ is taken as constant over the
+segment \citep{palamara_length_2012}, the two distances are independent exponentials with mean
+$50/t$\,cM, so the length $\ell$ of the covering segment has the Gamma density
+$f(\ell\mid t)=(t/50)^2\,\ell\,e^{-\ell t/50}$.  The fraction of the genome covered by segments with
+length in bin $b=[u,v)$ is then
+\begin{equation}
+  F_{ba}=\int_u^v f_a(\ell)\,d\ell,\qquad f_a(\ell)=\int_{s_a}^{e_a}f(\ell\mid t)\,w_a(t)\,dt .
+\end{equation}
+
+\paragraph{From sites to segments.}  A site falls in a segment with probability proportional to the
+segment's length, so $f_a$ is the length-biased version of the density $s_a(\ell)$ of a uniformly
+sampled segment: $f_a(\ell)=\ell\,s_a(\ell)/\bar\ell_a$, where $\bar\ell_a$ is the mean of $s_a$ and
+$1/\bar\ell_a$ is the number of segments per cM.  The number of segments per cM with length in bin $b$
+is the covered fraction $F_{ba}$ divided by the mean length of a segment in the bin,
+$\int_u^v\ell\,s_a(\ell)\,d\ell\big/\int_u^v s_a(\ell)\,d\ell$.  The density $s_a$ is not known
+directly: unlike sites, segments do not sample $t$ according to $w_a$, since older pairs are broken
+into more, shorter segments.  Substituting $s_a(\ell)=\bar\ell_a f_a(\ell)/\ell$ removes it, and gives
+the segments per cM in bin $b$ contributed by branch $a$:
+\begin{equation}
+  d_{ba}=\int_u^v\frac{f_a(\ell)}{\ell}\,d\ell
+  =\frac1{50N_a}\int_{s_a}^{e_a}t\,e^{-(t-s_a)/N_a}\big(e^{-ut/50}-e^{-vt/50}\big)\,dt
+  =g_a(u)-g_a(v),
+\end{equation}
+with, writing $c=u/50+1/N_a$,
+\begin{equation}
+  g_a(u)=\frac{e^{-us_a/50}(c\,s_a+1)-\sigma_a\,e^{-ue_a/50}(c\,e_a+1)}{50N_a\,c^2}.
+\end{equation}
+The root branch has no end; we set $e_{\mathrm{root}}=s_{\mathrm{root}}+10^5$ generations, beyond which
+the contribution to segments longer than 1\,cM is negligible.
+
+\paragraph{Likelihood.}  A pair of haplotypes from leaves $i$ and $j$ enters branch $a$ together with
+probability $Q_{aa}(i,j)$, and it coalesces in exactly one branch it has entered together.  Its
+expected segments per cM in bin $b$ are therefore $\sum_a d_{ba}\,Q_{aa}(i,j)$.  For
+leaf pair $(i,j)$, the observed count $m_{b,ij}$ in bin $b$ is modelled as
+\begin{equation}
+  m_{b,ij}\sim\mathrm{Poisson}\Big(n_{ij}\,R\sum_a d_{ba}\,Q_{aa}(i,j)\Big),
+\end{equation}
+where $R$ is the genome length in cM and $n_{ij}$ is the number of haplotype pairs: $n_in_j$ between
+leaves and $n_i(n_i-1)/2$ within a leaf, with $n_i$ the number of haploid samples of leaf $i$.  Counts
+are pooled over the genome; no per-segment information or IBD standard error is needed.
+
+\subsection{SNP covariance}\label{sec:snp}
+
+The model for the mean follows the Gaussian approximation of genetic drift used by TreeMix
+\citep{pickrell_inference_2012}.
+
+\paragraph{Drift along one branch.}  Let $p_a$ be the frequency of an allele at the start of branch
+$a$.  Under Wright--Fisher drift with haploid size $N_a$, the frequency at the end of the branch has
+mean $p_a$ and variance $p_a(1-p_a)\big(1-e^{-(e_a-s_a)/N_a}\big)$.  For branches that are short
+relative to $N_a$, this variance is approximately $c_a\,p_0(1-p_0)$, with drift length
+$c_a=(e_a-s_a)/N_a$ and $p_0$ the frequency at the root.  The change $\Delta_a$ along branch $a$ is
+then approximated by a normal with mean zero and this variance, independent of the changes on other
+branches.
+
+\paragraph{Drift along the graph.}  The frequency in leaf $i$ is the root frequency plus the changes
+on the branches its ancestry passes through.  Where an admixture splits the lineage, the frequency is
+the $f$-weighted mixture of the two sources, so each change enters with the probability $r_{ai}$ that
+leaf $i$'s lineage passes through branch $a$ (Section~\ref{sec:sweep}):
+\begin{equation}
+  p_i=p_0+\sum_{a\neq\mathrm{root}}r_{ai}\,\Delta_a .
+\end{equation}
+Since the $\Delta_a$ are independent,
+\begin{equation}
+  \frac{\mathrm{Cov}(p_i,p_j)}{p_0(1-p_0)}=V_{ij}=\sum_{a\neq\mathrm{root}}\frac{e_a-s_a}{N_a}\,r_{ai}\,r_{aj}.
+\end{equation}
+Drift above the root is shared by all leaves and is absorbed into $p_0$.  The root frequency is not
+observed, so we centre the frequencies across the $L$ populations with $C=I-\tfrac1L\mathbf 1\mathbf
+1\T$.  This removes $p_0$, since $Cp=C\sum_a r_{a\cdot}\Delta_a$, and gives the double-centred drift
+covariance
+\begin{equation}
+  W=C\,V\,C .
+\end{equation}
+Dividing by the heterozygosity $p_0(1-p_0)$ makes $W$ the same for every SNP, whatever its
+frequency, so SNPs can be averaged.
+
+\paragraph{Statistic.}  For each SNP, the sample allele frequencies $\hat p_i$ of the $L$ populations
+are centred across populations, and their outer product is divided by the SNP's heterozygosity, with
+$p_0$ estimated by the mean frequency $\bar p$.  We keep SNPs with $0.05<\bar p<0.95$.  Sampling $n_i$
+haploid genomes adds variance $p_i(1-p_i)/n_i\approx p_0(1-p_0)/n_i$ to $\hat p_i$, independently across
+populations, so the expected scaled outer product is $W+C\,\mathrm{diag}(1/n)\,C$.  The mean over SNPs,
+minus this sampling-noise correction, is $\hat W$, an estimate of $W$.
+
+\paragraph{Likelihood.}  $\hat W$ is double-centred, so it is determined by its $p=L(L-1)/2$ entries
+above the diagonal: each diagonal entry is minus the sum of its row's off-diagonal entries.  Let
+$\hat w\in\mathbb R^p$ be the vector of these entries $\hat W_{ij}$, $i<j$, and $w(\theta)$ the vector of
+the same entries of the model covariance $W$.  The sampling covariance of $\hat w$, $\Sigma$, is unknown and is estimated by a
+delete-one-block jackknife over $g$ genomic blocks, giving $\hat\Sigma$.  Plugging $\hat\Sigma$ into a
+normal likelihood ignores the error in $\hat\Sigma$ and makes the likelihood overconfident, by more
+the fewer blocks there are.  Integrating $\Sigma$ out given $\hat\Sigma$ gives a multivariate Student-t
+\citep{sellentin_parameter_2016}:
+\begin{equation}
+  \hat w\mid T,\theta\sim t_{\nu}\Big(w(\theta),\ \frac{g-1}{\nu}\,\hat\Sigma\Big),
+  \qquad \nu=g-p.
+\end{equation}
+This requires $g>p$, which holds with 5\,cM
+jackknife blocks from 35\,cM of genome for $L=4$.
+
+\paragraph{Relation to existing likelihoods.}  Table~\ref{tab:compare} sets this against other
+treatments of the same statistic.  TreeMix approximates the likelihood of the covariance matrix by
+independent normals on its entries, each with a block-jackknife standard error \citep{pickrell_inference_2012}.
+It therefore uses the redundant diagonal as well, and ignores the correlation between entries.
+qpGraph fits $f$-statistics by generalised least squares with their full jackknife covariance,
+treating that covariance as known \citep{patterson_ancient_2012, maier_limits_2023}.  AdmixtureBayes uses a Wishart
+likelihood for the covariance matrix \citep{nielsen_bayesian_2023}.  The Student-t uses the full covariance of
+the non-redundant entries and propagates the uncertainty of its estimate.  In our simulations, with
+the Pathfinder settings of Section~\ref{sec:inference}, this raised the coverage of nominal 95\% posterior
+intervals from 0.86--0.87 to 0.90 (Section~\ref{sec:calibration}).
+
+\begin{table}[t]\centering\small
+\caption{SNP-based treatments of the same information, and what each method compares topologies by.
+}\label{tab:compare}
+\begin{tabularx}{\textwidth}{lXXX}\toprule
+method & statistic and likelihood & uncertainty of the covariance & comparing topologies\\\midrule
+TreeMix & covariance matrix, all entries; independent normals & per-entry block SE, treated as known & likelihood, residuals; edges added stepwise\\
+qpGraph / ADMIXTOOLS 2 & $f_2,f_3,f_4$; generalised least squares & full jackknife covariance, treated as known & fit score, worst $Z$; bootstrap of score differences\\
+AdmixtureBayes & covariance matrix; Wishart & through the Wishart degrees of freedom & posterior by reversible-jump MCMC\\
+this work & entries $i<j$ of $\hat W$; multivariate Student-t distribution, plus IBD & integrated out (Student-t distribution with $\nu=g-p$) & variational evidence (ELBO); every topology in an enumerated space\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Combining the two data types}\label{sec:composite}
+
+The joint log-likelihood is $\ell=\ell_{\mathrm{IBD}}+\ell_{\mathrm{SNP}}$: a composite likelihood
+\citep{lindsay_composite_1988, varin_overview_2011}.  Each component is a correctly specified model for its own data,
+so the score of the sum has mean zero at the truth, and the estimates remain consistent.  The
+dependence between the components affects only second-order quantities: the width of the posterior and the magnitude of
+evidence differences.  We measured both directly over 40 independent simulated genomes of 2000\,cM.
+\begin{itemize}
+  \item \emph{Posterior width.}  The dependence that the likelihood ignores changes the sampling
+  variance of the estimates only a little. This is because some parameters are informed mainly by one data type.  The sampling SD is 0.85--1.19 times the SD implied by the
+  likelihood, and the dependence between the IBD and SNP terms contributes a small fraction of the variance of the sum.
+  (Appendix~\ref{sec:app-dependence}, Table~\ref{tab:dependence}).  With the prior included, the
+  posterior sampled by NUTS is close to calibrated (Section~\ref{sec:calibration},
+  Table~\ref{tab:calibration}).
+  \item \emph{Topology comparison.}  We rank topologies by ELBO.  The log-likelihood is a sum over
+  components, so the difference between two topologies $T_1$ and $T_2$ is a sum as well,
+  $\Delta\ell=\sum_m\big[\ell_m(T_1)-\ell_m(T_2)\big]$.  The expectation of a sum is the sum of the
+  expectations, whether or not the terms are dependent, and each term involves only the distribution
+  of its own component.  The expected difference therefore does not depend on the dependence between
+  components.  
+\end{itemize}
+
+\paragraph{Dependence within the IBD term.}  The Poisson likelihood of Section~\ref{sec:ibd} treats
+the counts $m_{b,ij}$ as independent.  They are not.  Segments cluster along the genome, the same
+pair of haplotypes can share several, and one region can carry many, so the counts vary more than
+Poisson counts with the same means.  The IBD term then claims more information than the data
+carry.  We correct this by raising the IBD likelihood to a power,
+\begin{equation}\label{eq:power}
+  \ell_\lambda=\lambda\,\ell_{\mathrm{IBD}}+\ell_{\mathrm{SNP}},\qquad 0<\lambda\le1 ,
+\end{equation}
+a weighted composite likelihood \citep{varin_overview_2011}.  The power does not move the maximum
+of $\ell_{\mathrm{IBD}}$; it scales its curvature, and with it the weight of the IBD data against
+the SNP data and the prior.
+
+The power is chosen so that the curvature of the IBD term equals the variance of its score, as it
+would for a true likelihood.  Let $H$ be the expected information of $\ell_{\mathrm{IBD}}$ and $J$
+the covariance of its score, for $p$ parameters.  The curvature of $\lambda\ell_{\mathrm{IBD}}$ is
+$\lambda H$, and matching it to $J$ on average over the parameters gives
+\begin{equation}\label{eq:lambda}
+  \lambda=\frac{p}{\mathrm{tr}(H^{-1}J)} ,
+\end{equation}
+the magnitude adjustment of composite likelihoods \citep{varin_overview_2011, ribatet_bayesian_2012}.
+For independent Poisson counts $J=H$ and $\lambda=1$.  If every count has variance $\phi$ times its
+mean, then $J=\phi H$ and $\lambda=1/\phi$ exactly, whatever the graph: this is the quasi-Poisson
+likelihood.  The dispersion $\phi$ can be estimated from the data alone.  We cut the genome into $B$
+blocks.  For a cell $c$ (a length bin and a pair of populations) with $m_c$ segments, of which
+$m_{cb}$ have their midpoint in block $b$ of length $e_b$, independent segments would give
+$m_{cb}\sim\mathrm{Poisson}(m_ce_b/E)$ with $E=\sum_be_b$, and
+\begin{equation}\label{eq:dispersion}
+  \hat\phi_c=\frac{1}{B-1}\sum_b\frac{(m_{cb}-m_ce_b/E)^2}{m_ce_b/E},\qquad
+  \hat\phi=\frac{\sum_cm_c\hat\phi_c}{\sum_cm_c},\qquad\hat\lambda=1/\hat\phi .
+\end{equation}
+Cells are weighted by their counts because that is how they enter $H$.  The same estimate within
+one length bin gives a power $\lambda_b=1/\max(\hat\phi_b,1)$ for each bin, for data in which the
+dispersion depends on the length of the segments.  Appendix~\ref{sec:app-dependence} gives the
+values: $\hat\lambda$ is close to one in the simulations, where we do not apply it, and well below
+one on the 1000 Genomes data.
+

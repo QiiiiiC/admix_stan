@@ -1,0 +1,158 @@
+% !TEX root = ../main.tex
+\section{Dependence between the likelihood terms}\label{sec:app-dependence}
+% numbers: posterior_calibration/j_decomposition.py -> runs/alignment/j_decomposition.json
+
+This appendix gives the measurement behind the statements on posterior width in
+Section~\ref{sec:composite}.
+
+\paragraph{Quantities.}  Let $u=\nabla_\theta\ell$ be the score of the joint log-likelihood, and
+$H$ its expected information.  If the likelihood were exact, the covariance $J$ of $u$ across
+genomes would equal $H$, and the estimates would have sampling covariance $H^{-1}$: this is the
+variance the likelihood \emph{claims}.  For a composite likelihood $J\neq H$ in general, and the
+sampling covariance is $H^{-1}JH^{-1}$ \citep{varin_overview_2011}.  The score is a sum,
+$u=u_{\mathrm{IBD}}+u_{\mathrm{SNP}}$, and so are $H=H_{\mathrm{IBD}}+H_{\mathrm{SNP}}$ and
+\begin{equation}
+  J=J_{\mathrm{IBD}}+J_{\mathrm{SNP}}+J_\times+J_\times\T ,\qquad
+  J_\times=\mathrm{Cov}(u_{\mathrm{IBD}},u_{\mathrm{SNP}}).
+\end{equation}
+For a parameter $k$, let $a_k$ be row $k$ of $H^{-1}$, so that the claimed variance is
+$a_kHa_k\T$.  The ratio of sampling to claimed variance then splits into four parts:
+\begin{equation}\label{eq:dependence-split}
+  r_k=\frac{a_kJa_k\T}{a_kHa_k\T}
+  =1+\underbrace{\frac{a_k(J_{\mathrm{IBD}}-H_{\mathrm{IBD}})a_k\T}{a_kHa_k\T}}_{\text{within IBD}}
+  +\underbrace{\frac{a_k(J_{\mathrm{SNP}}-H_{\mathrm{SNP}})a_k\T}{a_kHa_k\T}}_{\text{within SNP}}
+  +\underbrace{\frac{2\,a_kJ_\times a_k\T}{a_kHa_k\T}}_{\text{IBD--SNP}} .
+\end{equation}
+The first part is the dependence between IBD counts of different length bins and population pairs,
+which the Poisson model treats as independent (Section~\ref{sec:ibd}).  The second is any error in
+the Student-t model of $\hat w$.  The third is the dependence between the two data types, which the
+sum $\ell_{\mathrm{IBD}}+\ell_{\mathrm{SNP}}$ ignores.  We also report the share of the information
+that comes from IBD, $a_kH_{\mathrm{IBD}}a_k\T/a_kHa_k\T$, and the correlation $\rho_k$ between
+$a_ku_{\mathrm{IBD}}$ and $a_ku_{\mathrm{SNP}}$.  By the Cauchy--Schwarz inequality the third part
+is small when either the information comes almost entirely from one data type or $\rho_k$ is small.
+
+\paragraph{Measurement.}  We used the 40 independent genomes of 2000\,cM of
+Section~\ref{sec:calibration} (growth design, true IBD).  The two scores were evaluated at the true
+parameters for each genome, $J$ and its parts were estimated by their covariance over the 40
+genomes, and $H$ by the mean of the expected information.  Parameters are on the log scale for
+times and sizes and the logit scale for the admixture fraction.  Standard errors are from 500
+bootstrap resamples of the genomes.
+
+\paragraph{Results (Table~\ref{tab:dependence}).}
+\begin{itemize}
+  \item \emph{The IBD--SNP part is small.}  It lies between $-0.17$ and $+0.26$ of the claimed
+  variance, and is within two standard errors of zero for 14 of the 16 parameters.  The two
+  exceptions are the sizes of the source branches $b_1$ and $b_2$, at $+0.07$ and $+0.10$.
+  \item \emph{This has two causes.}  For nine parameters IBD supplies at least 96\% of the
+  information, so the part is small whatever the correlation.  For the six older parameters IBD
+  supplies 72--84\%, and the correlation between the two scores is small ($|\rho_k|\le0.13$).  The
+  admixture fraction is the only parameter informed mainly by the SNP covariance (IBD share 0.33);
+  it has the largest value, $+0.26\pm0.15$.
+  \item \emph{The within-SNP part is zero} to within its standard error for every parameter.
+  \item \emph{The within-IBD part is the largest}: $+0.2$ to $+0.5$ for the older times and the sizes
+  of the older branches, although only two of these exceed two standard errors.
+  \item \emph{In total} $r_k$ is 0.72--1.42, a ratio of standard deviations of 0.85--1.19, and
+  $\mathrm{tr}(H^{-1}J)/16=1.22$.
+\end{itemize}
+These ratios are for the likelihood alone.  The posterior also includes the prior, and the
+posterior sampled by NUTS on the same genomes has $\mathrm{SD}(z)=0.97$ on the data-determined
+parameters (Table~\ref{tab:calibration}).
+
+
+\begin{table}[tp]\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Sampling variance of the estimates relative to the variance claimed by the composite
+likelihood, split as in eq.~\eqref{eq:dependence-split}; 40 genomes of 2000\,cM, growth design.
+Events are numbered as in Fig.~\ref{fig:topology}.  Entries are fractions of the claimed variance,
+$\pm$ bootstrap standard error; a standard error below 0.005 is omitted.}\label{tab:dependence}
+\begin{tabular}{lcccccc}\toprule
+parameter & IBD share & within IBD & within SNP & IBD--SNP & $\rho_k$ & total $r_k$\\\midrule
+$h_1$ & 1.00 & $+0.08\pm0.20$ & $0.00$ & $-0.02\pm0.01$ & $-0.20\pm0.15$ & $1.06\pm0.20$\\
+$h_2$ & 0.99 & $-0.05\pm0.20$ & $0.00$ & $+0.01\pm0.02$ & $+0.05\pm0.15$ & $0.95\pm0.20$\\
+$h_3$ & 0.84 & $+0.20\pm0.17$ & $+0.02\pm0.03$ & $0.00\pm0.13$ & $0.00\pm0.15$ & $1.23\pm0.19$\\
+$h_4$ & 0.72 & $+0.32\pm0.20$ & $-0.01\pm0.07$ & $-0.03\pm0.17$ & $-0.03\pm0.16$ & $1.28\pm0.27$\\
+$h_5$ & 0.72 & $+0.50\pm0.22$ & $+0.05\pm0.08$ & $-0.17\pm0.19$ & $-0.13\pm0.15$ & $1.39\pm0.26$\\
+$f$ & 0.33 & $+0.03\pm0.09$ & $+0.13\pm0.15$ & $+0.26\pm0.15$ & $+0.24\pm0.13$ & $1.41\pm0.26$\\
+$N_a$ & 0.98 & $-0.07\pm0.19$ & $0.00$ & $-0.02\pm0.05$ & $-0.07\pm0.16$ & $0.91\pm0.19$\\
+$N_b$ & 0.97 & $+0.15\pm0.20$ & $0.00\pm0.01$ & $-0.09\pm0.06$ & $-0.23\pm0.16$ & $1.07\pm0.19$\\
+$N_c$ & 0.97 & $-0.33\pm0.17$ & $0.00\pm0.01$ & $+0.05\pm0.04$ & $+0.19\pm0.14$ & $0.72\pm0.18$\\
+$N_d$ & 0.99 & $+0.03\pm0.20$ & $0.00$ & $-0.02\pm0.04$ & $-0.11\pm0.21$ & $1.01\pm0.21$\\
+$N_{b_1}$ & 0.98 & $-0.18\pm0.16$ & $0.00$ & $+0.07\pm0.02$ & $+0.32\pm0.11$ & $0.89\pm0.17$\\
+$N_{b_2}$ & 0.96 & $-0.18\pm0.16$ & $0.00\pm0.01$ & $+0.10\pm0.04$ & $+0.30\pm0.11$ & $0.92\pm0.17$\\
+$N_{ab}$ & 0.97 & $+0.15\pm0.26$ & $0.00\pm0.01$ & $-0.12\pm0.06$ & $-0.29\pm0.14$ & $1.04\pm0.22$\\
+$N_{cb}$ & 0.82 & $+0.25\pm0.17$ & $+0.02\pm0.03$ & $-0.02\pm0.14$ & $-0.02\pm0.16$ & $1.24\pm0.24$\\
+$N_{cbd}$ & 0.77 & $+0.46\pm0.22$ & $0.00\pm0.05$ & $-0.04\pm0.17$ & $-0.04\pm0.16$ & $1.42\pm0.28$\\
+$N_{\mathrm{root}}$ & 0.79 & $+0.31\pm0.23$ & $+0.04\pm0.05$ & $-0.08\pm0.14$ & $-0.08\pm0.14$ & $1.27\pm0.22$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{The power of the IBD term}
+% numbers: real_data/data.py ibd_dispersion, real_data/run.py power -> runs/default/<dataset>/power_{scalar,bin}/power.json
+
+This part gives the values of the power $\lambda$ of eq.~\eqref{eq:power} and what it changes.
+
+\paragraph{Simulations.}  For the IBD term alone, on the same 40 genomes,
+$\mathrm{tr}(H_{\mathrm{IBD}}^{-1}J_{\mathrm{IBD}})/16=1.15\pm0.06$, so eq.~\eqref{eq:lambda} gives
+$\lambda=0.87$.  The dispersion of eq.~\eqref{eq:dispersion}, computed from the counts of the 3200
+blocks of 25\,cM without the model, is $\hat\phi=1.20$, so $\hat\lambda=0.83$.  The two agree.  The
+dispersion is 1.14 in the bins from 1 to 3\,cM and 1.00 to 1.03 in the longer ones.  A power this
+close to one changes little, which is why the posteriors of Section~\ref{sec:calibration} are close
+to calibrated without it.
+
+\paragraph{1000 Genomes data.}  We computed eq.~\eqref{eq:dispersion} over 67 blocks of about
+50\,cM (chromosome arms cut into equal parts, 38 to 71\,cM after masking).
+Table~\ref{tab:power} gives the result.
+\begin{itemize}
+  \item \emph{The counts are strongly overdispersed.}  $\hat\phi$ is 3.5 (MXL), 7.4 (PEL) and 2.6
+  (PUR), so $\hat\lambda$ is 0.29, 0.14 and 0.38: the IBD term claims three to seven times the
+  information that the data carry.
+  \item \emph{The dispersion is in the shortest segments.}  In the first two bins (2 to 3\,cM)
+  $\hat\phi_b$ is 2.4 to 9.2.  Above 3\,cM it is 0.9 to 2.0 in MXL and PEL, and 1.0 to 2.2 in PUR.
+  \item \emph{It is largest where sharing is rare and old.}  In the PEL dataset $\hat\phi_c$ pooled
+  over bins is 24 for CHB with PEL, 14 for IBS with CHB and 12 within CHB and within PEL, against
+  2.9 within YRI and 3.3 within IBS.
+\end{itemize}
+$\hat\phi$ measures all variation of the counts between blocks.  Part of it is dependence between
+segments, and part is variation of the rate of detected IBD along the genome, from errors in the
+genetic map, marker density and selection.  Both make the genome less informative than the Poisson
+model assumes, so both belong in $\lambda$, but only the first is what eq.~\eqref{eq:lambda}
+describes.
+
+\paragraph{Effect of the power.}  We refitted the 40 best graphs of each dataset from 15 starts with
+the power applied, either one $\hat\lambda$ for all bins or $\lambda_b$ for each bin.
+\begin{itemize}
+  \item \emph{The selected graph does not change.}  The best graph of the unweighted fit is the best
+  in all three datasets under both weightings.  Among the 40 graphs the rank correlation with the
+  unweighted ELBO is 0.62 to 0.86.
+  \item \emph{The margins shrink.}  The margin over the next graph falls from 86, 114 and 44 nats to
+  26, 20 and 13 with one power, and to 45, 50 and 20 with a power for each bin.  The margins of the
+  unweighted fit overstate the evidence by about the factor $1/\hat\lambda$.
+  \item \emph{The admixture fractions do not change.}  No fraction moves by more than 0.7 percentage
+  points.  Posterior standard deviations from Pathfinder grow by factors of 1.4 to 2.6, close to
+  $\hat\lambda^{-1/2}$.
+  \item \emph{The time scale is not repaired.}  The roots stay at 368 to 394 generations.  The recent
+  admixture of PEL moves from 71 to 56 or 59 generations, which is still too old.  In the PUR
+  dataset the best fit with one power is another mode of the same graph, with the two admixtures at
+  31 and 139 generations in place of 11 and 18.
+  \item \emph{The misfit of the IBD counts remains.}  The power changes the weight of the IBD term,
+  not its mean, so the counts that the model fits poorly are fitted no better.
+\end{itemize}
+We therefore keep the unweighted likelihood for the results of Section~\ref{sec:real}, and read its
+margins and intervals with the factor $\hat\lambda$ in mind.
+
+\begin{table}[tp]\centering\small
+\caption{Dispersion of the IBD counts between blocks of the genome on the 1000 Genomes data, the
+power it implies, and the effect of the power on the 40 best graphs.  $\hat\phi_b$ is given for the
+bins 2--2.5\,cM and 2.5--3\,cM and as a range over the 18 bins above 3\,cM.  Margin: ELBO of the best
+graph over the next, in nats.  Root: posterior mean age in generations.  `none' is the unweighted
+fit, `one' a single power $\hat\lambda$, `bin' a power $\lambda_b$ for each length bin.}\label{tab:power}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l cc ccc rrr rrr}\toprule
+ & & & \multicolumn{3}{c}{$\hat\phi_b$ by length (cM)} & \multicolumn{3}{c}{margin} & \multicolumn{3}{c}{root}\\
+ \cmidrule(lr){4-6}\cmidrule(lr){7-9}\cmidrule(lr){10-12}
+dataset & $\hat\phi$ & $\hat\lambda$ & 2--2.5 & 2.5--3 & $>3$ & none & one & bin & none & one & bin\\\midrule
+MXL & 3.5 & 0.29 & 4.5 & 2.8 & 0.9--1.3 & 86 & 26 & 45 & 399 & 390 & 379\\
+PEL & 7.4 & 0.14 & 9.2 & 5.8 & 0.9--2.0 & 114 & 20 & 50 & 410 & 379 & 375\\
+PUR & 2.6 & 0.38 & 4.2 & 2.4 & 1.0--2.2 & 44 & 13 & 20 & 394 & 394 & 368\\\bottomrule
+\end{tabular}
+\end{table}

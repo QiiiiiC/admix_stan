@@ -1,0 +1,44 @@
+% !TEX root = main.tex
+% =====================================================================
+%  Preamble: packages, layout, macros
+% =====================================================================
+
+% ---- Encoding & fonts ----
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+% ---- Page layout ----
+\usepackage[margin=2.4cm]{geometry}
+\setlength{\parskip}{4pt}
+
+% ---- Maths ----
+\usepackage{amsmath, amssymb}
+
+% ---- Figures & tables ----
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{booktabs, tabularx}
+\usepackage{tikz}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\renewcommand{\arraystretch}{1.15}
+
+% ---- Colours, URLs ----
+\usepackage{xcolor}
+\usepackage{url}
+
+% ---- Bibliography (Biber); natbib=true keeps \citep, \citet, \citealp ----
+\usepackage[backend=biber, style=authoryear, natbib=true, maxcitenames=2,
+            maxbibnames=10, uniquename=false, uniquelist=false,
+            giveninits=true, doi=true, url=false]{biblatex}
+\addbibresource{references.bib}
+
+% ---- Hyperlinks (load late) ----
+\usepackage[hidelinks]{hyperref}
+
+% ---- Custom macros ----
+\newcommand{\T}{^{\mathsf T}}
+\newcommand{\pending}[1]{\textcolor{red!70!black}{#1}}       % number to update after the Student-t reruns
+\newcommand{\todo}[1]{\textcolor{blue!60!black}{[\textsc{todo}: #1]}}

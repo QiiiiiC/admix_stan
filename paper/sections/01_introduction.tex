@@ -1,0 +1,53 @@
+% !TEX root = ../main.tex
+\section{Introduction}
+
+Admixture graphs are directed acyclic graphs in which populations split and occasionally mix.  They
+are the standard summary of population history from genome-wide data
+\citep{patterson_ancient_2012, pickrell_inference_2012, maier_limits_2023}.  Most methods fit graphs to allele-frequency
+summaries: $f$-statistics in qpGraph and ADMIXTOOLS~2 \citep{patterson_ancient_2012, maier_limits_2023}, the
+allele-frequency covariance matrix in TreeMix \citep{pickrell_inference_2012} and AdmixtureBayes
+\citep{nielsen_bayesian_2023}, or the site-frequency spectrum \citep[e.g.][]{gutenkunst_inferring_2009, kamm_efficiently_2020}.  These
+statistics measure genetic drift: the length $t$ of each branch in generations divided by its effective
+population size $N_e$, summed over the branches that connect the populations.  An admixture event 20
+generations ago in populations of effective population size $10^4$ adds a drift of order $10^{-3}$, which is hard to
+separate from noise.  The statistics also confound time with effective population size, so branch lengths come
+out in drift units rather than generations.
+
+Segments of identity by descent (IBD) carry the complementary signal.  An IBD segment of length $\ell$\,cM
+shared by two haplotypes has a common ancestor about $50/\ell$ generations ago, so the length
+distribution of shared segments records recent coalescence at the scale of generations.  This is
+used to estimate recent effective population size \citep{palamara_length_2012, browning_accurate_2015, fournier_haplotype_2023} and recent
+shared ancestry between populations \citep{ralph_geography_2013}.  Similar statistics, based on the lengths of
+haplotypes shared with a most recent common ancestor, are effective at identifying fine-scale
+population structure \citep{lawson_inference_2012} and at dating complex admixture events
+\citep{hellenthal_genetic_2014}.  The information is concentrated in the recent past.  Segments inherited from
+older common ancestors are shorter and harder to detect, so power falls with the age of an event,
+and about a hundred generations is the practical limit.
+
+A graph that contains both recent and ancient admixture is therefore out of reach of either
+data type alone.  We combine the two into a shared likelihood on one graph.  The joint model has
+three further properties.  Times are in generations: IBD determines the time scale, so SNP drift
+then informs $N_e$.  A topology is one model regardless of how unrelated events are ordered in time.
+And topologies can be compared quantitatively.
+
+Comparing topologies is the second focus of this paper.  Existing approaches score graphs by
+maximised likelihood or fit statistics, with ad hoc penalties for complexity
+\citep{pickrell_inference_2012, maier_limits_2023}, or sample graphs by reversible-jump MCMC \citep{nielsen_bayesian_2023}, which is
+expensive and requires careful consideration of the model parameters.  We fit each candidate
+topology with Pathfinder \citep{zhang_pathfinder_2022}, a variational method that returns the evidence lower bound
+(ELBO), and use it as an approximation to the log evidence $\log p(D \mid T)$ of topology $T$.
+ELBO differences agree with evidence differences estimated by bridge sampling
+\citep{meng_simulating_1996, gronau_tutorial_2017}, and a fit is much faster than MCMC.  The number of graphs grows
+super-exponentially with the number of populations, and we do not address search in large spaces
+here.  We work with spaces small enough to enumerate, fit every topology in them, and rank
+them by ELBO.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item A joint model of binned IBD segment counts and SNP allele-frequency covariance on an admixture
+  graph.  It identifies recent and ancient admixture together where neither data type alone can
+  (Section~\ref{sec:recent-ancient}).
+  \item Variational model selection: we use the evidence lower bound (ELBO) to approximate the log
+  evidence, validate it against evidence estimated by bridge sampling (Section~\ref{sec:evidence}),
+  and use it to rank every topology in an enumerated space (Section~\ref{sec:search}).
+\end{enumerate}

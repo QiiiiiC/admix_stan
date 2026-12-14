@@ -1,0 +1,17 @@
+# LaTeX output (latexmk writes to build/; the rest is from builds in this folder)
+build/
+main.aux
+main.bbl
+main.bcf
+main.blg
+main.fdb_latexmk
+main.fls
+main.log
+main.out
+main.pdf
+main.run.xml
+main.synctex.gz
+
+# Overleaf export: regenerate with python3 make_overleaf.py
+overleaf/
+overleaf.zip

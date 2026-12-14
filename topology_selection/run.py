@@ -42,6 +42,7 @@ DATASETS = [(d, cm, 0) for d in DESIGNS for cm in (100, 1000)]
 SPACE = gs.Space(max_admix=1)
 LEAVES = "abcd"
 SEEDS = (1, 7, 13)
+IBD = "true"          # IBD source: "true" (read off the genealogies) or "hapibd" (called); --ibd
 logging.getLogger("cmdstanpy").setLevel(logging.ERROR)
 
 
@@ -60,8 +61,8 @@ def observations(ds):
     from methods.blocks import load_blocks
     design, cm, rep = ds
     c = s.load_config(DESIGNS[design] / "config.json")
-    blocks = load_blocks(DESIGNS[design] / "runs" / "default" / "pool_000", c["blocks"], ["true"])
-    obs = s.aggregate(blocks, s.selections(c, 0, cm)[rep], c, "true")
+    blocks = load_blocks(DESIGNS[design] / "runs" / "default" / "pool_000", c["blocks"], [IBD])
+    obs = s.aggregate(blocks, s.selections(c, 0, cm)[rep], c, IBD)
     return obs, s.edges(c), s.n_haploid(c), c["T_max"]
 
 
@@ -199,9 +200,12 @@ def main():
     p.add_argument("stage", choices=["fit", "search", "report"])
     p.add_argument("--out", type=Path, default=HERE / "runs" / "default")
     p.add_argument("--workers", type=int, default=10)
+    p.add_argument("--ibd", choices=["true", "hapibd"], default="true", help="IBD source of the data")
     p.add_argument("--chains", type=int, default=200)
     p.add_argument("--steps", type=int, default=300)
     a = p.parse_args()
+    global IBD
+    IBD = a.ibd
     out = a.out.resolve()
     if a.stage == "fit":
         fit(out, a.workers)

@@ -1,0 +1,21 @@
+{
+  // Compile main.tex with pdfLaTeX + Biber (latexmk, see .latexmkrc)
+  "latex-workshop.latex.rootFile.doNotPrompt": true,
+  "latex-workshop.latex.recipe.default": "latexmk",
+  "latex-workshop.latex.outDir": "%DIR%/build",
+
+  // Recompile every time a file is saved, and show the PDF in a VS Code tab
+  "latex-workshop.latex.autoBuild.run": "onSave",
+  "latex-workshop.view.pdf.viewer": "tab",
+
+  // Keep the build log out of the way unless there is an error
+  "latex-workshop.message.error.show": true,
+  "latex-workshop.message.warning.show": false,
+
+  // Wrap long lines so paragraphs are readable while editing
+  "[latex]": {
+    "editor.wordWrap": "on"
+  },
+  "files.autoSave": "afterDelay",
+  "files.autoSaveDelay": 1500
+}

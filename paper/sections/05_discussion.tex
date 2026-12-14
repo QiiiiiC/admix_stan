@@ -1,0 +1,71 @@
+% !TEX root = ../main.tex
+\section{Discussion}
+
+IBD segments and the allele-frequency covariance are complementary in time.  IBD segments resolve
+the recent past in generations, and the covariance resolves the older graph in units of drift.
+Fitted to one graph, they identify a recent and an ancient admixture together, where each alone
+finds only one (Section~\ref{sec:recent-ancient}).  IBD also sets the time scale, so that the drift
+measured by SNPs becomes effective population sizes (Section~\ref{sec:parameters}).  Describing a
+topology by a partial order of events keeps one topology as one model, whatever the order of its
+unrelated events, and one sweep over the events gives everything both likelihoods need
+(Section~\ref{sec:sweep}).
+
+\paragraph{The ELBO as a score for graphs.}  A Pathfinder fit takes seconds, and its ELBO can be
+compared between topologies.  Differences in ELBO track differences in log evidence
+(Section~\ref{sec:evidence}), and in every simulated dataset the true graph ranked first among all
+graphs with at most one admixture, with true or called IBD (Section~\ref{sec:search}).  A score this
+cheap makes enumeration possible: every graph in a space is fitted, and none is reached only through
+a sequence of others.
+
+\paragraph{What the application shows.}  With no graph supplied, the enumeration recovers the
+three-way ancestry of Mexican, Peruvian and Puerto Rican samples, with shares in the expected order
+and a recent admixture dated to 11 and 15 generations in two of the three datasets
+(Section~\ref{sec:real}).  The graph and the admixture fractions are the usable result.  The deeper
+time scale is not: the roots are placed about 400 generations ago, and the split of the Native
+American-related source from CHB about 250 generations ago, both several times too recent.  We see
+three reasons.  IBD segments longer than 2\,cM carry almost no information beyond about a hundred
+generations, so the older times are set by the prior and by the SNP covariance, which determines
+only drift.  The size of a branch is constant, whereas these populations have grown, so one size
+cannot describe both ends of a long branch.  And the graph has no gene flow other than its
+admixtures, so IBD shared between the reference populations has to be explained by recent common
+ancestry.  The posterior intervals do not reveal any of this: they are narrow, because they measure
+uncertainty within the model.
+
+\paragraph{Limitations.}
+\begin{itemize}
+  \item \emph{Search.}  Enumeration is limited to small graphs.  The 153 graphs with at most one
+  admixture on four leaves become 2526 with at most two, and the number grows faster still with the
+  number of leaves.  Stepwise addition of admixtures, as in TreeMix, is not a safe replacement: in
+  an exploratory run on the 1000 Genomes data it ended 459 to 733 nats below the best graph with two
+  admixtures (Appendix~\ref{sec:greedy}).  A search that can also move and remove admixtures is the
+  natural next step, and the score is cheap enough for it, but we have not studied one.
+  \item \emph{Dependence within the IBD term.}  The Poisson likelihood treats the IBD counts as
+  independent.  On the 1000 Genomes data they vary 3 to 7 times more than that between blocks of the
+  genome, so differences in ELBO and posterior widths are overstated by about this factor.  A power
+  on the IBD likelihood, estimated from the block counts, corrects the weight of the term and left
+  the selected graphs and fractions unchanged (Appendix~\ref{sec:app-dependence}).  It does not
+  correct the mean: the overdispersion is concentrated in the shortest segments, where detection
+  errors and background sharing that the model does not describe are most likely.
+  \item \emph{Number of admixtures.}  We report graphs with at most two admixtures.  Adding more
+  raised the ELBO, but the added events were placed on the reference populations, changed the
+  estimated shares of the admixed population, and differed between datasets
+  (Appendix~\ref{sec:greedy}).  Four populations give only six entries of the SNP covariance, so
+  these events rest mainly on IBD sharing that the model fits poorly.  We do not regard those graphs
+  as valid, and a higher ELBO alone is not evidence that an admixture is real.
+\end{itemize}
+
+\paragraph{Extensions.}  Three changes to the model would address the problems seen on real data.
+The first is a size that changes along a branch, either exponentially or in epochs shared between
+branches; the sweep is unchanged, since sizes enter it only through the survival probabilities of
+eq.~\eqref{eq:survival}.  The second is an admixture with three sources and a vector of ancestries,
+which describes the populations of the Americas with one event in place of two dependent ones; the
+admixture step of Algorithm~\ref{alg:sweep} extends directly.  The third is to fit the admixed
+populations in one graph that shares the reference populations, so that the history of the
+references is estimated once and each admixed population has its own ancestries.  All three keep the
+cost per graph low, which is what the comparison of topologies depends on.
+
+\paragraph{Software and data availability.}  The Stan models, the code for the sweep and the search,
+and the scripts for every analysis are at \url{https://github.com/QiiiiiC/admix_stan}.  We used
+CmdStan 2.37 through CmdStanPy 1.3.0, msprime 1.3.4 and tskit 0.6.4 for the simulations, and hap-IBD
+1.0 (revision 20May22.818).  The 1000 Genomes high-coverage genomes are publicly available
+\citep{byrska-bishop_high-coverage_2022}.

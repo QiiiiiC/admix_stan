@@ -95,10 +95,10 @@ def simulate(c, a):
                     else:
                         count, length = hapibd(ts, c, folder / f"hap_{block:03d}", command)
                     values[source+"_count"], values[source+"_length"] = count, length
-                    values["seed"] = np.asarray(seed)
-                    tmp = cache.with_suffix(".tmp.npz")
-                    np.savez_compressed(tmp, **values)
-                    tmp.replace(cache)
+                values["seed"] = np.asarray(seed)
+                tmp = cache.with_suffix(".tmp.npz")
+                np.savez_compressed(tmp, **values)
+                tmp.replace(cache)
                 print(f"  saved {cache.name}, {int(values['snp_sites'].sum())} SNPs; {time.monotonic()-t0:.1f}s", flush=True)
 
 

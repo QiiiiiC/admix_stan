@@ -1,0 +1,21 @@
+% !TEX root = ../main.tex
+\begin{abstract}
+Admixture graphs are usually fitted to allele-frequency statistics, which measure genetic drift.
+These statistics are informative about old events but confound time with population size, and have
+little power for admixture in the last tens of generations.  Segments of identity by descent (IBD)
+have the opposite profile: they record recent shared ancestry in units of generations, and lose
+power beyond about a hundred generations.  We present a model that fits both to one admixture graph.
+Counts of IBD segments by length and population pair have a Poisson likelihood derived from the
+coalescent, the allele-frequency covariance between populations has a multivariate Student-t
+likelihood that accounts for the uncertainty of its block-jackknife covariance, and the two are
+combined in a composite likelihood whose parameters are event times in generations, admixture
+fractions and effective population sizes.  We fit each topology with Pathfinder, a variational
+method, and compare topologies by the evidence lower bound (ELBO).  In simulations, the joint model
+identifies a recent and an ancient admixture in the same graph, where each data type alone finds
+only one.  Differences in ELBO between topologies agree with differences in log evidence estimated
+by bridge sampling to within about six nats, at a cost of seconds per graph.  When every graph with at
+most one admixture on four populations is fitted, the true graph ranks first in every dataset, with
+true IBD segments and with segments called by hap-IBD.  Applied to populations of the 1000 Genomes
+Project, an enumeration of 2526 graphs recovers the three-way European, African and Native
+American-related ancestry of Mexican, Peruvian and Puerto Rican samples.
+\end{abstract}

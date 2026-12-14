@@ -1,0 +1,69 @@
+% !TEX root = ../main.tex
+\section{Inference and model selection}\label{sec:inference}
+
+Models are written in Stan \citep{carpenter_stan_2017}, which provides the log posterior density
+and its gradient for each topology.
+
+\paragraph{Variational inference.}  For a given topology, neither the posterior
+$p(\theta\mid D,T)$ nor the evidence $p(D\mid T)$ has a closed form.  Variational inference replaces
+the posterior by the member $q$ of a tractable family that is closest to it in
+$\mathrm{KL}(q\,\|\,p(\theta\mid D,T))$ \citep{jordan_introduction_1999, blei_variational_2017}.  Because
+\begin{equation}
+  \log p(D\mid T)=\mathrm{ELBO}(q)+\mathrm{KL}\big(q\,\|\,p(\theta\mid D,T)\big),\qquad
+  \mathrm{ELBO}(q)=\mathbb E_q\big[\log p(D,\theta\mid T)-\log q(\theta)\big],
+\end{equation}
+minimising the KL divergence is the same as maximising the evidence lower bound (ELBO), which needs
+only the unnormalised posterior.  The ELBO at the optimum is a lower bound on $\log p(D\mid T)$, and
+we use it to compare topologies below.
+
+\paragraph{Automatic differentiation variational inference.}  ADVI \citep{kucukelbir_automatic_2017}
+makes this automatic for any model with a differentiable log density.  The constrained parameters
+(positive waiting times and sizes, fractions in $(0,1)$) are mapped to an unconstrained
+$\zeta\in\mathbb R^d$ by fixed transforms (log, logit), and the log Jacobian is added to the target.
+The family is Gaussian on $\zeta$, mean-field or full-rank.  The ELBO is an expectation under $q$
+that has no closed form for our models, so ADVI estimates it and its gradient from draws of $q$ and
+maximises it by stochastic gradient ascent.
+
+\paragraph{Pathfinder.}  Pathfinder \citep{zhang_pathfinder_2022} replaces the stochastic
+optimisation by deterministic quasi-Newton (L-BFGS) optimisation of the log posterior.  From a
+starting point, L-BFGS produces a path of iterates towards a mode.  At each iterate, its running
+estimate of the inverse Hessian defines a Gaussian approximation $q$ centred near that iterate.
+Pathfinder estimates the ELBO of each of these Gaussians and keeps the one with the largest ELBO.
+One such run is a \emph{path}.  No step size has to be tuned, and the optimisation itself involves
+no sampling.
+
+Sampling enters only in evaluating the ELBO, which is the mean of $\log p(D,\theta\mid T)-\log
+q(\theta)$ under $q$.  We estimate it by the average over 1000 independent draws from the chosen
+Gaussian.  These are exact draws from a known distribution, not a Markov chain, so there is nothing
+to converge and the error is that of a simple average.
+
+The error that matters is between paths.  L-BFGS paths from different starting points stop at
+different approximations, and their ELBOs differ by much more than the Monte Carlo error: over
+twelve paths on the same data, the range has a median of 9 nats.  Every path gives a valid lower
+bound on $\log p(D\mid T)$, so we score a topology by its best path, the tightest bound found.  We
+therefore spend the computation on paths, not on draws: three dispersed starting points with four
+paths each when comparing a few topologies, and three starting points with one path each when
+enumerating a space.  These numbers are a compromise with cost and were not tuned. 
+\paragraph{ELBO differences.}  The ELBO is below $\log p(D\mid T)$ by
+$\mathrm{KL}(q\,\|\,p(\theta\mid D,T))$.  This gap is similar across competing topologies, so ELBO
+\emph{differences} approximate log Bayes factors (Section~\ref{sec:evidence}).  We report
+differences in ELBO, log evidence and log-likelihood in \emph{nats}, the unit of the natural
+logarithm: a difference of $\Delta$ nats corresponds to a Bayes factor of $e^{\Delta}$, so 1 nat is a
+factor of about 2.7 and 5 nats a factor of about 150.  Because the likelihood is composite
+(Section~\ref{sec:composite}), these factors overstate certainty when graphs are close.  We
+therefore use ELBO differences to rank topologies, and judge a margin by how it varies across
+subsamples of the genome (Section~\ref{sec:search}).
+
+
+\paragraph{Estimated evidence for validation.}  For validation we also run NUTS on the same
+normalised models and estimate $\log p(D\mid T)$ by bridge sampling
+\citep{meng_simulating_1996, gronau_tutorial_2017}.
+
+\paragraph{Enumerating topologies.}  We do not search heuristically.  Every topology on the sampled
+leaves with up to a given number of admixtures is enumerated and fitted, and topologies are ranked
+by ELBO.  Two kinds of graph are left out.  The first is a \emph{bubble}: an admixture whose two sources merge
+with each other at the next event.  In the allele-frequency covariance, the two sources carry the
+lineage with probabilities $f$ and $1-f$ and then rejoin, so they act as a single branch with drift
+length $f^2c_y+(1-f)^2c_z$.  The second is a \emph{basal admixture}: an admixture with a source that
+joins the graph only at the root, above every other lineage.  Such a source has no sampled
+descendants except through the admixture.

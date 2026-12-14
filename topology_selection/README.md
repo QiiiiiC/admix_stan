@@ -56,38 +56,41 @@ Tests: tree counts 3 / 15 / 105; in every enumerated space every move is reversi
 every graph satisfies the constraints and is accepted by the per-branch model, and the
 moves reach every graph; the key ignores names, listing and source sides.
 
-## 3. Experiment (2026-10-15)
+## 3. Experiment (2026-10-30, Student-t SNP term with the full jackknife covariance)
 
 Space: four leaves, at most one admixture, no bubble, no ghost: 153 graphs (15 trees).
 Data: T_true subsample 0 of both four-leaf designs at 100 and 1000 cM.  Every graph fitted
-with Pathfinder 3 starts × 1 path (153 graphs in 40–50 s with 10 in parallel; no failures).
+with Pathfinder 3 starts × 1 path (153 graphs in 67–85 s with 4 in parallel; no failures).
 Searches are replayed on the cached scores, which is exactly what a live search would
 fit; "fits" = distinct graphs scored.  Walks: 200 chains × 300 steps from a random tree.
 Greedy and stepwise: from each of the 15 trees.
 
-**Best graph.**  At 1000 cM (both designs) and varying 100 cM, the truth is the best graph
-by 87–619 nats.  At growth 100 cM the best graph puts b's second source above the (c,d)
-merge, not with c; the truth is third, 5.6 nats behind (posterior 0.004).
+**Best graph.**  The truth is the best graph in all four datasets: by 85 and 595 nats at
+1000 cM (growth, varying) and 65 nats at varying 100 cM.  At growth 100 cM it leads by only
+1.2 nats (posterior 0.64) over the graphs that move b's second source within the (c,d)
+clade.  `close_graphs.py` compares these over more subsamples: at 100 cM the truth leads by a
+median of 12–13 nats and each rival beats it in 5% of 20 subsamples; at 1000 cM by 94–98 nats,
+never beaten in 5.
 
 **Searches** (found = share of runs whose search knew the best graph's score; fits = median, 90th percentile, until then):
 
 | search | growth 100 | growth 1000 | varying 100 | varying 1000 |
 |---|---|---|---|---|
-| walk, β = 1 | 100%, 20 / 36 | 40% | 52% | 42% |
-| walk, β = 0.1 | 100% | 37% | 64% | 34% |
-| walk + relocate, β = 1 | 100%, 19 / 35 | 100%, 23 / 40 | 100%, 25 / 40 | 100%, 24 / 40 |
-| greedy | 100% | 73% | 93% | 67% |
+| walk, β = 1 | 100%, 25 / 39 | 42% | 56% | 34% |
+| walk, β = 0.1 | 100% | 56% | 92% | 34% |
+| walk + relocate, β = 1 | 100%, 23 / 38 | 100%, 23 / 45 | 100%, 26 / 47 | 100%, 24 / 41 |
+| greedy | 100% | 73% | 93% | 80% |
 | greedy + relocate | 100% | 100% | 100% | 100% |
-| stepwise (best tree, then all) | 100%, 31 | 100%, 31 | 100%, 31 | 100%, 31 |
+| stepwise (best tree, then all) | 100%, 31 | 100%, 31 | 100%, 44 | 100%, 44 |
 
 - **Walks without relocate get trapped** at the best graph with the wrong population
-  admixed (a, c, d or (c,d) instead of b), 600–1,800 nats below the truth.  Leaving needs
-  a remove (through a tree hundreds of nats worse); tempering to β = 0.1 does not help.
-  Relocate removes the barrier: 100% in every dataset, about 25 fits to the best graph.
+  admixed (for example G3, c admixed, or G7/G8, a admixed), hundreds of nats below the truth
+  at 1000 cM.  Leaving needs a remove, through a worse tree.  Relocate removes the barrier:
+  100% in every dataset, about 25 fits to the best graph.
 - **Stepwise** (hill-climb over trees, then over the full space) found the best graph in
-  every run after 31 fits and stops after 44–48.  Greedy and stepwise fit a whole
+  every run after 31 or 44 fits and stops after 48–49.  Greedy and stepwise fit a whole
   neighbourhood per step, so a graph counts as found only at the end of its step; a walk
   fits one graph per proposal.
 - Here the posterior is on one graph, so any search that scores the best graph covers
   all the mass.  The walks are the route to p(G | x) where graphs are close (growth
-  100 cM: 0.99 / 0.006 / 0.004).
+  100 cM: 0.64 / 0.19 / 0.17).
